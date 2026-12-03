@@ -22,6 +22,7 @@ struct FreemasterSMCData {
   float u_max{};      ///< SMC 输出限幅，单位 N*m
   float dt{};         ///< SMC 间隔时间，单位 s
   float width{};      ///< SMC tanh 宽度
+  float z_integral{}; ///< ISMC z 积分值
   float z_max{};      ///< ISMC z 积分饱和值
 
   // ---------- 只读状态 ----------
@@ -156,6 +157,10 @@ struct FreemasterData {
     FreemasterPidData pitch_speed;         ///< Pitch 内环（速度环）PID 数据
     FreemasterSMCData yaw_smc;             ///< Yaw SMC 参数和运行数据
     FreemasterSMCData pitch_smc;           ///< Pitch SMC 参数和运行数据
+    float yaw_wave_freq{};
+    float yaw_wave_amp{};
+    float pitch_wave_freq{};
+    float pitch_wave_amp{};
     float yaw_error{};                     ///< Yaw 误差值
     float pitch_error{};                   ///< Pitch 误差值
     float yaw_controller_out{};            ///< Yaw 串级 PID 最终输出，GM6020 指令量纲
@@ -185,10 +190,16 @@ inline void freemaster_init() {
     data.u2 = smc.u2;
     data.width = smc.width;
     data.z_max = smc.z_max;
+    data.z_integral = smc.z_integral;
   };
 
   init_smc(freemaster_data.gimbal_output.yaw_smc, globals->gimbal_controller.motor().yaw.smc());
   init_smc(freemaster_data.gimbal_output.pitch_smc, globals->gimbal_controller.motor().pitch.smc());
+
+  freemaster_data.gimbal_output.yaw_wave_freq = globals->yaw_wave.freq;
+  freemaster_data.gimbal_output.yaw_wave_amp = globals->yaw_wave.amplitude;
+  freemaster_data.gimbal_output.pitch_wave_freq = globals->pitch_wave.freq;
+  freemaster_data.gimbal_output.pitch_wave_amp = globals->pitch_wave.amplitude;
 }
 
 /**
@@ -197,6 +208,7 @@ inline void freemaster_init() {
  * Called by GlobalWarehouse::SubLoop100Hz() after device-state updates.
  */
 inline void freemaster() {
+  // clang-format off
   constexpr f32 kRadToDeg = 180.0f / static_cast<f32>(M_PI);
 
   if (globals == nullptr || gimbal == nullptr || globals->rc == nullptr || globals->imu == nullptr ||
@@ -236,6 +248,7 @@ inline void freemaster() {
     data.error = smc.GetError();
     data.s = smc.GetSlidingSurface();
     data.out = smc.u;
+    data.z_integral = smc.z_integral;
   };
 
   freemaster_data.update_count = freemaster_data.update_count + 1U;
@@ -273,10 +286,10 @@ inline void freemaster() {
   freemaster_data.gimbal_feedback.controller_yaw_speed = globals->gimbal_controller.state().yaw_speed;
   freemaster_data.gimbal_feedback.controller_pitch_position = globals->gimbal_controller.state().pitch_position;
   freemaster_data.gimbal_feedback.controller_pitch_speed = globals->gimbal_controller.state().pitch_speed;
-  freemaster_data.gimbal_feedback.yaw_motor_position = static_cast<float>(globals->yaw_motor->pos_rad());
+  freemaster_data.gimbal_feedback.yaw_motor_position = static_cast<float>(globals->yaw_motor->pos_rad()) * kRadToDeg;
   freemaster_data.gimbal_feedback.yaw_motor_rpm = static_cast<float>(globals->yaw_motor->rpm());
   freemaster_data.gimbal_feedback.yaw_motor_current = static_cast<float>(globals->yaw_motor->current());
-  freemaster_data.gimbal_feedback.pitch_motor_position = globals->pitch_motor->pos();
+  freemaster_data.gimbal_feedback.pitch_motor_position = globals->pitch_motor->pos() * kRadToDeg;
   freemaster_data.gimbal_feedback.pitch_motor_speed = globals->pitch_motor->vel();
   freemaster_data.gimbal_feedback.pitch_motor_torque = globals->pitch_motor->tau();
 
@@ -328,17 +341,19 @@ inline void freemaster() {
   // freemaster_data.gimbal_output.pitch_controller_out = globals->gimbal_controller.output().pitch;
   freemaster_data.gimbal_output.yaw_controller_out = globals->gimbal_controller.output().yaw / 30000 * 10;
   freemaster_data.gimbal_output.pitch_controller_out = globals->gimbal_controller.output().pitch / 7 * 40;
-  freemaster_data.gimbal_output.yaw_error =
-      (globals->gimbal_controller.target().yaw_position - globals->gimbal_controller.state().yaw_position) * kRadToDeg;
-  freemaster_data.gimbal_output.pitch_error =
-      (globals->gimbal_controller.target().pitch_position - globals->gimbal_controller.state().pitch_position) *
-      kRadToDeg;
+  freemaster_data.gimbal_output.yaw_error = (globals->gimbal_controller.target().yaw_position - globals->gimbal_controller.state().yaw_position) * kRadToDeg;
+  freemaster_data.gimbal_output.pitch_error = (globals->gimbal_controller.target().pitch_position - globals->gimbal_controller.state().pitch_position) * kRadToDeg;
   freemaster_data.gimbal_output.yaw_feedforward_torque = gimbal->yaw_feedforward_torque();
   freemaster_data.gimbal_output.yaw_motor_command = gimbal->yaw_command();
   freemaster_data.gimbal_output.pitch_motor_command = gimbal->pitch_command();
 
   copy_smc(freemaster_data.gimbal_output.yaw_smc, gimbal_ctl.motor().yaw.smc());
   copy_smc(freemaster_data.gimbal_output.pitch_smc, gimbal_ctl.motor().pitch.smc());
+
+  globals->yaw_wave.freq = freemaster_data.gimbal_output.yaw_wave_freq;
+  globals->yaw_wave.amplitude = freemaster_data.gimbal_output.yaw_wave_amp;
+  globals->pitch_wave.freq = freemaster_data.gimbal_output.pitch_wave_freq;
+  globals->pitch_wave.amplitude = freemaster_data.gimbal_output.pitch_wave_amp;
 
   const auto *buffer = gimbal->pitch_sampler_.GetBuffer();
   const auto count = gimbal->pitch_sampler_.GetIndex();
@@ -348,4 +363,5 @@ inline void freemaster() {
     freemaster_data.gimbal_output.pitch_sampler.angle[i] = buffer[i].angle;
     freemaster_data.gimbal_output.pitch_sampler.output[i] = buffer[i].output;
   }
+  // clang-format on
 }

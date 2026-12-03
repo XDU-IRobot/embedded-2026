@@ -143,6 +143,10 @@ struct FreemasterData {
     FreemasterPidData pitch_speed;     ///< Pitch 内环（速度环）PID 数据
     FreemasterSMCData yaw_smc;         ///< Yaw SMC 参数和运行数据
     FreemasterSMCData pitch_smc;       ///< Pitch SMC 参数和运行数据
+    float yaw_wave_freq{};
+    float yaw_wave_amp{};
+    float pitch_wave_freq{};
+    float pitch_wave_amp{};
     float yaw_error{};                 ///< Yaw 误差值，单位 deg
     float pitch_error{};               ///< Pitch 误差值，单位 deg
     float yaw_controller_out{};        ///< Yaw PID/SMC 输出，单位 N*m
@@ -176,6 +180,11 @@ inline void freemaster_init() {
 
   init_smc(freemaster_data.gimbal_output.yaw_smc, globals->gimbal_controller.motor().yaw.smc());
   init_smc(freemaster_data.gimbal_output.pitch_smc, globals->gimbal_controller.motor().pitch.smc());
+
+  freemaster_data.gimbal_output.yaw_wave_freq = globals->yaw_wave.freq;
+  freemaster_data.gimbal_output.yaw_wave_amp = globals->yaw_wave.amplitude;
+  freemaster_data.gimbal_output.pitch_wave_freq = globals->pitch_wave.freq;
+  freemaster_data.gimbal_output.pitch_wave_amp = globals->pitch_wave.amplitude;
 }
 
 /**
@@ -317,6 +326,11 @@ inline void freemaster() {
 
   copy_smc(freemaster_data.gimbal_output.yaw_smc, gimbal_ctl.motor().yaw.smc());
   copy_smc(freemaster_data.gimbal_output.pitch_smc, gimbal_ctl.motor().pitch.smc());
+
+  // globals->yaw_wave.freq = freemaster_data.gimbal_output.yaw_wave_freq;
+  // globals->yaw_wave.amplitude = freemaster_data.gimbal_output.yaw_wave_amp;
+  // globals->pitch_wave.freq = freemaster_data.gimbal_output.pitch_wave_freq;
+  // globals->pitch_wave.amplitude = freemaster_data.gimbal_output.pitch_wave_amp;
 
   const auto *buffer = gimbal->pitch_sampler_.GetBuffer();
   const auto count = gimbal->pitch_sampler_.GetIndex();

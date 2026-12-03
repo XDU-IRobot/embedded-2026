@@ -89,8 +89,12 @@ int AppendFloat(char *buffer, size_t size, f32 value) {
 }  // namespace
 
 void Gimbal::GimbalInit() {
+  // DEBUG
   gimbal->gimbal_yaw_target_ = globals->cali_ahrs.angle().z();
   gimbal->gimbal_pitch_target_ = globals->cali_ahrs.angle().y();
+  // gimbal->gimbal_yaw_target_ = globals->yaw_motor->pos_rad();
+  // gimbal->gimbal_pitch_target_ = globals->pitch_motor->pos();
+
   gimbal->last_yaw_target = gimbal->gimbal_yaw_target_;
   gimbal->last_pitch_target_ = gimbal->gimbal_pitch_target_;
   gimbal->last_yaw_speed_ref_ = 0.0f;
@@ -387,8 +391,12 @@ void Gimbal::GimbalDisableUpdate() {
   // globals->gimbal_controller.smc().yaw.Enable(false);
   // globals->gimbal_controller.smc().pitch.Enable(false);
   globals->gimbal_controller.Enable(false);
+  // DEBUG
   gimbal->gimbal_yaw_target_ = globals->cali_ahrs.angle().z();
   gimbal->gimbal_pitch_target_ = globals->cali_ahrs.angle().y();
+  // gimbal->gimbal_yaw_target_ = globals->yaw_motor->pos_rad();
+  // gimbal->gimbal_pitch_target_ = globals->pitch_motor->pos();
+
   // gimbal->GimbalMovePIDUpdate();
   gimbal->GimbalMoveUpdate();
   gimbal->yaw_current_ = 0.f;
@@ -554,9 +562,13 @@ void Gimbal::GimbalIdentifyDataSend() {
 
 void Gimbal::SetMotorCurrent() {
   globals->yaw_motor->SetCurrent(static_cast<i16>(gimbal->yaw_current_));
+  // DEBUG
   globals->friction_left->SetCurrent(static_cast<i16>(globals->shoot_controller.output().fric_1));
   globals->friction_right->SetCurrent(static_cast<i16>(globals->shoot_controller.output().fric_2));
   globals->dial_motor->SetCurrent(static_cast<i16>(globals->shoot_controller.output().loader));
+  // globals->friction_left->SetCurrent(0);
+  // globals->friction_right->SetCurrent(0);
+  // globals->dial_motor->SetCurrent(0);
 }
 
 void Gimbal::GimbalMoveUpdate() {
@@ -574,8 +586,8 @@ void Gimbal::GimbalMoveUpdate() {
 
   // 生成波形叠加测试
   if (gimbal->GimbalMove_ == kGbAimbot) {
-    yaw_target_for_controller = rm::modules::Wrap(yaw_target_for_controller + globals->yaw_wave.GetValue(),
-                                                  -static_cast<f32>(M_PI), static_cast<f32>(M_PI));
+    // yaw_target_for_controller = rm::modules::Wrap(yaw_target_for_controller + globals->yaw_wave.GetValue(),
+    //                                               -static_cast<f32>(M_PI), static_cast<f32>(M_PI));
     // pitch_target_for_controller = rm::modules::Wrap(pitch_target_for_controller + globals->pitch_wave.GetValue(),
     //                                                 -static_cast<f32>(M_PI), static_cast<f32>(M_PI));
   }
@@ -591,7 +603,7 @@ void Gimbal::GimbalMoveUpdate() {
   globals->gimbal_controller.SetPitchFeedforward(0, pitch_ff_nm);
 
   // // 无 imu 更新
-  // globals->gimbal_controller.Update(globals->yaw_motor->pos(), globals->cali_ahrs.speed().z(),
+  // globals->gimbal_controller.Update(globals->yaw_motor->pos_rad(), globals->cali_ahrs.speed().z(),
   //                                   globals->pitch_motor->pos(), globals->cali_ahrs.speed().y(), Ts);
 
   // imu 更新 imu 速度输入

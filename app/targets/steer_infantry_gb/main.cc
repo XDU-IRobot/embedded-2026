@@ -72,7 +72,7 @@ void GlobalWarehouse::Init() {
   rc->SetHeartbeatTimeout(std::chrono::milliseconds(100));
   yaw_motor = new rm::device::GM6020{*can1, 4};
   pitch_motor = new rm::device::DmMotor<rm::device::DmMotorControlMode::kMit>  //
-      {*can2, {0x03, 0x02, 12.5f, 30.0f, 10.0f, {0.0f, 500.0f}, {0.0f, 5.0f}}};
+      {*can2, {0x03, 0x02, 3.14159f, 30.0f, 10.0f, {0.0f, 500.0f}, {0.0f, 5.0f}}};
   friction_left = new rm::device::M3508{*can2, 1};
   friction_right = new rm::device::M3508{*can2, 2};
   dial_motor = new rm::device::M3508{*can1, 5};
@@ -119,20 +119,23 @@ void GlobalWarehouse::GimbalSMCInit() {
   // gimbal_controller.motor().pitch.smc(yaw_wave).SMCInit(33, 380, 0, 0.0, 21, 27, 10, 0.005, 10, 1.0);
   // gimbal_controller.motor().yaw.smc().TSMCInit(25, 120, 0.05, 21, 27, 80, 1,  0.00, 0, 30000, 1);
   // gimbal_controller.motor().pitch.smc().TSMCInit(50, 60, 0.02, 27, 27, 10, 1, 0.00,0, 10, 1);
-  gimbal_controller.motor().yaw.smc().ISMCInit(35, 120, 0.08, 10, 0, 1, 0.00, 0, 10, 1);
-  gimbal_controller.motor().pitch.smc().ISMCInit(50, 60, 0.02, 10, 0, 1, 0.00, 0, 10, 1);
+  gimbal_controller.motor().yaw.smc().ISMCInit(35, 120, 0.08, 10, 1, 1, 0.00, 0, 10, 0.01);
+  gimbal_controller.motor().pitch.smc().ISMCInit(30, 20, 0.1, 10, 1, 10, 0.00, 0, 10, 0.01);
 }
 
 void GlobalWarehouse::GimbalPIDInit() {
   // 初始化 PID (dt = 1.0f)
   // Yaw PID 参数
-  gimbal_controller.motor().yaw.pid().position.SetKp(380.0f).SetKi(0.0f).SetKd(9000.0f).SetMaxOut(12000.0f).SetMaxIout(
-      0.0f);
-  gimbal_controller.motor().yaw.pid().speed.SetKp(580.0f).SetKi(0.0f).SetKd(0.0f).SetMaxOut(15000.0f).SetMaxIout(0.0f);
+  gimbal_controller.motor().yaw.pid().position
+    .SetKp(380.0f).SetKi(0.0f).SetKd(9000.0f).SetMaxOut(12000.0f).SetMaxIout(0.0f);
+  gimbal_controller.motor().yaw.pid().speed
+    .SetKp(580.0f).SetKi(0.0f).SetKd(0.0f).SetMaxOut(15000.0f).SetMaxIout(0.0f);
+
   // pitch PID 参数
-  gimbal_controller.motor().pitch.pid().position.SetKp(60.0f).SetKi(0.0f).SetKd(700.0f).SetMaxOut(10000.0f).SetMaxIout(
-      0.0f);
-  gimbal_controller.motor().pitch.pid().speed.SetKp(0.5f).SetKi(0.0f).SetKd(0.0f).SetMaxOut(10.0f).SetMaxIout(0.0f);
+  gimbal_controller.motor().pitch.pid().position
+    .SetKp(60.0f).SetKi(0.0f).SetKd(700.0f).SetMaxOut(10000.0f).SetMaxIout(0.0f);
+  gimbal_controller.motor().pitch.pid().speed
+    .SetKp(0.5f).SetKi(0.0f).SetKd(0.0f).SetMaxOut(10.0f).SetMaxIout(0.0f);
 }
 
 void GlobalWarehouse::ShootPIDInit() {

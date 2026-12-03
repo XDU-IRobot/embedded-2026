@@ -142,7 +142,7 @@ class SMC {
       const float sigma = error_dot + C * error_;
       u2 = K * sigma;
       z_integral = std::clamp(z_integral + u2 * dt, -z_max, z_max);
-      s_ = z_integral;
+      s_ = z_integral + sigma;
       u1 = epsilon * std::tanh(s_ / width);
       u = J * (target_ddot_ - u1 - u2);
     }
