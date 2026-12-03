@@ -595,13 +595,9 @@ void Gimbal::GimbalMoveUpdate() {
   //                                   globals->pitch_motor->pos(), globals->cali_ahrs.speed().y(), Ts);
 
   // imu 更新 imu 速度输入
-  globals->gimbal_controller.UpdateWithImu(
-    globals->cali_ahrs.angle().z(),
-    globals->yaw_motor->pos_rad(),
-    globals->cali_ahrs.speed().z(),
-    globals->cali_ahrs.angle().y(),
-    globals->pitch_motor->pos(),
-    globals->cali_ahrs.speed().y(), Ts);
+  globals->gimbal_controller.UpdateWithImu(globals->cali_ahrs.angle().z(), globals->yaw_motor->pos_rad(),
+                                           globals->cali_ahrs.speed().z(), globals->cali_ahrs.angle().y(),
+                                           globals->pitch_motor->pos(), globals->cali_ahrs.speed().y(), Ts);
 
   // // imu 更新 编码器速度输入
   // globals->gimbal_controller.UpdateWithImu(
@@ -626,9 +622,9 @@ void Gimbal::GimbalMoveUpdate() {
 
   // // 死区
   // const float deadband = 0.03f;
-  // float yaw_speed_filter = (std::abs(globals->cali_ahrs.speed().z()) < deadband) ? 0 : globals->cali_ahrs.speed().z();
-  // float pitch_speed_filter = (std::abs(globals->cali_ahrs.speed().y()) < deadband) ? 0 : globals->cali_ahrs.speed().y();
-  // globals->gimbal_controller.UpdateWithImu(
+  // float yaw_speed_filter = (std::abs(globals->cali_ahrs.speed().z()) < deadband) ? 0 :
+  // globals->cali_ahrs.speed().z(); float pitch_speed_filter = (std::abs(globals->cali_ahrs.speed().y()) < deadband) ?
+  // 0 : globals->cali_ahrs.speed().y(); globals->gimbal_controller.UpdateWithImu(
   //   globals->cali_ahrs.angle().z(),
   //   globals->yaw_motor->pos(),
   //   yaw_speed_filter,

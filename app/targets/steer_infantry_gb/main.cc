@@ -39,8 +39,8 @@ extern "C" [[noreturn]] void AppMain(void) {
 
   // 创建主循环定时任务，定频500hz
   TimerTask mainloop_500hz{
-    &htim13,                                   //
-    etl::delegate<void()>::create<MainLoop>()  //
+      &htim13,                                   //
+      etl::delegate<void()>::create<MainLoop>()  //
   };
   mainloop_500hz.SetPrescalerAndPeriod(168 - 1, 1000 - 1);  // 84MHz / 168 / 1000 = 500Hz
   mainloop_500hz.Start();
@@ -119,8 +119,8 @@ void GlobalWarehouse::GimbalSMCInit() {
   // gimbal_controller.motor().pitch.smc(yaw_wave).SMCInit(33, 380, 0, 0.0, 21, 27, 10, 0.005, 10, 1.0);
   // gimbal_controller.motor().yaw.smc().TSMCInit(25, 120, 0.05, 21, 27, 80, 1,  0.00, 0, 30000, 1);
   // gimbal_controller.motor().pitch.smc().TSMCInit(50, 60, 0.02, 27, 27, 10, 1, 0.00,0, 10, 1);
-  gimbal_controller.motor().yaw.smc().ISMCInit(35, 120, 0.08, 10, 0, 1,  0.00, 0, 10, 1);
-  gimbal_controller.motor().pitch.smc().ISMCInit(50, 60, 0.02, 10, 0, 1, 0.00,0, 10, 1);
+  gimbal_controller.motor().yaw.smc().ISMCInit(35, 120, 0.08, 10, 0, 1, 0.00, 0, 10, 1);
+  gimbal_controller.motor().pitch.smc().ISMCInit(50, 60, 0.02, 10, 0, 1, 0.00, 0, 10, 1);
 }
 
 void GlobalWarehouse::GimbalPIDInit() {
@@ -431,9 +431,9 @@ void GlobalWarehouse::SubLoop500Hz() {
     ammo_speed = 23.5f;
   }
   memcpy(&robot_hp, globals->ref->data().robot_custom_data_3.data, 10);
-  globals->aimbot_communicator->UpdateControl(
-      cali_ahrs.angle().z(), cali_ahrs.angle().y(), cali_ahrs.angle().x(),
-      globals->chassis_communicator->robot_id() ? 103 : 3, globals->aim_mode, globals->imu_count, ammo_speed);
+  globals->aimbot_communicator->UpdateControl(cali_ahrs.angle().z(), cali_ahrs.angle().y(), cali_ahrs.angle().x(),
+                                              globals->chassis_communicator->robot_id() ? 103 : 3, globals->aim_mode,
+                                              globals->imu_count, ammo_speed);
   globals->RCStateUpdate();
   globals->RemoteInputUpdate();
   globals->ChassisStateUpdate();

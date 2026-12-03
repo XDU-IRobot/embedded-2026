@@ -40,8 +40,8 @@ class SMC {
   SMC() = default;
 
   // ================= 初始化函数 =================
-  void SMCInit(float C, float K, float J, float epsilon, float width, float error_eps,
-               float target, float u_max, float dt) {
+  void SMCInit(float C, float K, float J, float epsilon, float width, float error_eps, float target, float u_max,
+               float dt) {
     static_assert(Mode == SMCMode::kSMC, "SMCInit requires kSMC mode.");
     this->C = C;
     this->K = K;
@@ -54,8 +54,8 @@ class SMC {
     this->dt = dt;
   }
 
-  void TSMCInit(float C, float K, float J, float q, float p, float epsilon, float width, float error_eps,
-                float target, float u_max, float dt) {
+  void TSMCInit(float C, float K, float J, float q, float p, float epsilon, float width, float error_eps, float target,
+                float u_max, float dt) {
     static_assert(Mode == SMCMode::kTSMC, "TSMCInit requires kTSMC mode.");
     this->C = C;
     this->K = K;
@@ -70,8 +70,8 @@ class SMC {
     this->dt = dt;
   }
 
-  void ISMCInit(float C, float K, float J, float z_max, float epsilon, float width, float error_eps,
-                float target, float u_max, float dt) {
+  void ISMCInit(float C, float K, float J, float z_max, float epsilon, float width, float error_eps, float target,
+                float u_max, float dt) {
     static_assert(Mode == SMCMode::kISMC, "ISMCInit requires kISMC mode.");
     this->C = C;
     this->K = K;
@@ -141,8 +141,8 @@ class SMC {
       // 积分滑膜
       const float sigma = error_dot + C * error_;
       u2 = K * sigma;
-      z_integral =  std::clamp(z_integral + u2 * dt, -z_max, z_max);
-      s_ =  z_integral;
+      z_integral = std::clamp(z_integral + u2 * dt, -z_max, z_max);
+      s_ = z_integral;
       u1 = epsilon * std::tanh(s_ / width);
       u = J * (target_ddot_ - u1 - u2);
     }

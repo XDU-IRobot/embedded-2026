@@ -120,7 +120,7 @@ void Gimbal::GimbalRCTargetUpdate() {
                        -660, 660, -gimbal->sensitivity_pitch_, gimbal->sensitivity_pitch_);
   gimbal->gimbal_yaw_target_ =
       rm::modules::Wrap(gimbal->gimbal_yaw_target_, -static_cast<f32>(M_PI), static_cast<f32>(M_PI));  // yaw轴限位
-  gimbal->gimbal_pitch_target_ = rm::modules::Clamp(gimbal->gimbal_pitch_target_,    // pitch轴限位
+  gimbal->gimbal_pitch_target_ = rm::modules::Clamp(gimbal->gimbal_pitch_target_,                      // pitch轴限位
                                                     gimbal->lowest_pitch_angle_, gimbal->highest_pitch_angle_);
   // 遥控模式：从位置目标差分得到速度/加速度
   const f32 yaw_delta = rm::modules::Wrap(gimbal->gimbal_yaw_target_ - gimbal->last_yaw_target, -static_cast<f32>(M_PI),
@@ -404,9 +404,9 @@ void Gimbal::GimbalMoveUpdate() {
 
   // // 死区
   // const float deadband = 0.03f;
-  // float yaw_speed_filter = (std::abs(globals->cali_ahrs.speed().z()) < deadband) ? 0 : globals->cali_ahrs.speed().z();
-  // float pitch_speed_filter = (std::abs(globals->cali_ahrs.speed().y()) < deadband) ? 0 : globals->cali_ahrs.speed().y();
-  // globals->gimbal_controller.UpdateWithImu(
+  // float yaw_speed_filter = (std::abs(globals->cali_ahrs.speed().z()) < deadband) ? 0 :
+  // globals->cali_ahrs.speed().z(); float pitch_speed_filter = (std::abs(globals->cali_ahrs.speed().y()) < deadband) ?
+  // 0 : globals->cali_ahrs.speed().y(); globals->gimbal_controller.UpdateWithImu(
   //   globals->cali_ahrs.angle().z(),
   //   globals->yaw_motor->pos(),
   //   yaw_speed_filter,

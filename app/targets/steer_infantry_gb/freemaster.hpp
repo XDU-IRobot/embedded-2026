@@ -331,7 +331,8 @@ inline void freemaster() {
   freemaster_data.gimbal_output.yaw_error =
       (globals->gimbal_controller.target().yaw_position - globals->gimbal_controller.state().yaw_position) * kRadToDeg;
   freemaster_data.gimbal_output.pitch_error =
-      (globals->gimbal_controller.target().pitch_position - globals->gimbal_controller.state().pitch_position) * kRadToDeg;
+      (globals->gimbal_controller.target().pitch_position - globals->gimbal_controller.state().pitch_position) *
+      kRadToDeg;
   freemaster_data.gimbal_output.yaw_feedforward_torque = gimbal->yaw_feedforward_torque();
   freemaster_data.gimbal_output.yaw_motor_command = gimbal->yaw_command();
   freemaster_data.gimbal_output.pitch_motor_command = gimbal->pitch_command();

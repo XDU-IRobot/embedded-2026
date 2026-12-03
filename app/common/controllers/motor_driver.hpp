@@ -15,10 +15,21 @@ enum class MotorMode {
 
 struct EmptySMC {};
 template <MotorMode M>
-struct SMCSelector { using type = EmptySMC; };
-template <> struct SMCSelector<MotorMode::kSMC> { using type = SMC<SMCMode::kSMC>; };
-template <> struct SMCSelector<MotorMode::kTSMC> { using type = SMC<SMCMode::kTSMC>; };
-template <> struct SMCSelector<MotorMode::kISMC> { using type = SMC<SMCMode::kISMC>; };
+struct SMCSelector {
+  using type = EmptySMC;
+};
+template <>
+struct SMCSelector<MotorMode::kSMC> {
+  using type = SMC<SMCMode::kSMC>;
+};
+template <>
+struct SMCSelector<MotorMode::kTSMC> {
+  using type = SMC<SMCMode::kTSMC>;
+};
+template <>
+struct SMCSelector<MotorMode::kISMC> {
+  using type = SMC<SMCMode::kISMC>;
+};
 
 template <MotorMode M>
 class MotorDriver {
@@ -35,7 +46,7 @@ class MotorDriver {
           .SetDiffLpfAlpha(0.2f);
     }
     if constexpr (M == MotorMode::kPosToSpeed) {
-      this->SetSpeed(std::numeric_limits<float>::infinity());   // 速度不限幅
+      this->SetSpeed(std::numeric_limits<float>::infinity());  // 速度不限幅
     }
   };
 
@@ -47,7 +58,8 @@ class MotorDriver {
   void SetPosition(float target_position);
   void SetFeedforward(float speed_feedforward = 0.f, float output_feedforward = 0.f);
   void SetOutputLimits(const float min, const float max, const bool is_enabled = true);  // 最终输出限幅
-  void SetPositionLimits(const float min, const float max, const bool is_enabled = true);  // 机械位置限幅（无imu同目标限幅）
+  void SetPositionLimits(const float min, const float max,
+                         const bool is_enabled = true);  // 机械位置限幅（无imu同目标限幅）
   void SetTargetLimits(const float min, const float max, const bool is_enabled = true);  // 目标值限幅
 
   void Enable(const bool is_enable) { is_enable_ = is_enable; }

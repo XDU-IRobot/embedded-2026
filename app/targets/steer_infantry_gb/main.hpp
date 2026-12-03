@@ -93,7 +93,7 @@ inline struct GlobalWarehouse {
   rm::device::M3508 *dial_motor{nullptr};                                           ///< 拨盘电机
 
   // 控制器 //
-  rm::modules::MahonyAhrs ahrs{500.0f};         ///< 姿态解算器
+  rm::modules::MahonyAhrs ahrs{500.0f};  ///< 姿态解算器
   // rm::modules::QuaternionEkfAhrs ahrs{500.0f};         ///< 姿态解算器
   struct {
     Eigen::Vector3f angles = Eigen::Vector3f::Zero();

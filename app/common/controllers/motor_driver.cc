@@ -60,7 +60,7 @@ void MotorDriver<M>::Update(const float raw_position, const float raw_speed, con
  */
 template <MotorMode M>
 void MotorDriver<M>::UpdateWithImu(const float raw_imu_position, const float raw_enc_position, const float input_speed,
-                                const float dt) {
+                                   const float dt) {
   // 计算当前位置和速度
   state_.position = raw_imu_position;
   state_.speed = input_speed;
