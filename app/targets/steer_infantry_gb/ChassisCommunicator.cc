@@ -1,10 +1,10 @@
 #include "ChassisCommunicator.hpp"
 
 namespace rm::device {
-ChassisCommunicator::ChassisCommunicator(hal::CanInterface &can) : CanDevice(can, 0x100) {}
+ChassisCommunicator::ChassisCommunicator(hal::CanInterface &can) : CanDevice(can) {}
 
 void ChassisCommunicator::RxCallback(const hal::CanFrame *msg) {
-  if (msg->rx_std_id == 0x100) {
+  if (msg->std_id == 0x100) {
     ReportStatus(kOk);
     heat_real_ = static_cast<u16>(msg->data[0]) << 8 | static_cast<u16>(msg->data[1]);
     heat_limit_ = static_cast<u16>(msg->data[2]) << 8 | static_cast<u16>(msg->data[3]);

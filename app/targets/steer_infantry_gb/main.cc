@@ -29,13 +29,21 @@ extern "C" [[noreturn]] void AppMain(void) {
   gimbal = new Gimbal;
   globals->Init();
 
-  // 创建主循环定时任务，定频1khz
-  TimerTask mainloop_1000hz{
-      &htim13,                                   //
-      etl::delegate<void()>::create<MainLoop>()  //
+  // // 创建主循环定时任务，定频1khz
+  // TimerTask mainloop_1000hz{
+  //     &htim13,                                   //
+  //     etl::delegate<void()>::create<MainLoop>()  //
+  // };
+  // mainloop_1000hz.SetPrescalerAndPeriod(168 - 1, 1000 - 1);  // 84MHz / 168 / 1000 = 500Hz
+  // mainloop_1000hz.Start();
+
+  // 创建主循环定时任务，定频500hz
+  TimerTask mainloop_500hz{
+    &htim13,                                   //
+    etl::delegate<void()>::create<MainLoop>()  //
   };
-  mainloop_1000hz.SetPrescalerAndPeriod(168 - 1, 1000 - 1);  // 84MHz / 168 / 1000 = 500Hz
-  mainloop_1000hz.Start();
+  mainloop_500hz.SetPrescalerAndPeriod(168 - 1, 1000 - 1);  // 84MHz / 168 / 1000 = 500Hz
+  mainloop_500hz.Start();
 
   for (;;) {
     __WFI();
@@ -76,8 +84,9 @@ void GlobalWarehouse::Init() {
   device_referee << image_data;                                   // 裁判系统
 
   // 波形生成器
-  yaw_wave = WaveFactory::Trapezoid(5.f, 0.1745f / 2, 0.2f, 0.2f, 0.1);
-  pitch_wave = WaveFactory::Trapezoid(6.f, 0.1745f / 2, 0.2f, 0.2f, 0.2);
+  constexpr f32 kDegToRad = static_cast<f32>(M_PI) / 180.0f;
+  yaw_wave = WaveFactory::Trapezoid(5.f, 5 * kDegToRad, 0.2f, 0.2f, 0.1);
+  pitch_wave = WaveFactory::Trapezoid(6.f, 5 * kDegToRad, 0.2f, 0.2f, 0.2);
 
   can1->SetFilter(0, 0);
   can1->Begin();
@@ -108,8 +117,10 @@ void GlobalWarehouse::GimbalSMCInit() {
   // 初始化 SMC
   // gimbal_controller.motor().yaw.smc().SMCInit(30, 400, 0, 0.001, 21, 27, 30000, 90, 0.5, 1.0);
   // gimbal_controller.motor().pitch.smc(yaw_wave).SMCInit(33, 380, 0, 0.0, 21, 27, 10, 0.005, 10, 1.0);
-  gimbal_controller.motor().yaw.smc().SMCInit(20, 400, 0, 0.0, 21, 27, 30000, 80, 0.5, 0.002);
-  gimbal_controller.motor().pitch.smc().SMCInit(50, 60, 0, 0.0, 27, 27, 10, 0.02, 10, 1);
+  // gimbal_controller.motor().yaw.smc().TSMCInit(25, 120, 0.05, 21, 27, 80, 1,  0.00, 0, 30000, 1);
+  // gimbal_controller.motor().pitch.smc().TSMCInit(50, 60, 0.02, 27, 27, 10, 1, 0.00,0, 10, 1);
+  gimbal_controller.motor().yaw.smc().ISMCInit(35, 120, 0.08, 10, 0, 1,  0.00, 0, 10, 1);
+  gimbal_controller.motor().pitch.smc().ISMCInit(50, 60, 0.02, 10, 0, 1, 0.00,0, 10, 1);
 }
 
 void GlobalWarehouse::GimbalPIDInit() {
@@ -386,10 +397,32 @@ void GlobalWarehouse::Music() {
 }
 
 void GlobalWarehouse::SubLoop500Hz() {
+  // 期望矫正输出
+  // yaw 位置：左移动：数值+  右移动：数值-     速度：左移动：数值+  右移动：数值-
+  // pitch 位置：上移动：数值-  下移动：数值+     速度：上移动：数值-  下移动：数值+
+
+  // 测量 Bmi088（pitch 轴 roll 轴对调）
+  // 速度：左移动：数值+  右移动：数值-
+  // 速度：上移动：数值-  下移动：数值+
   globals->imu->Update();
-  globals->ahrs.Update(rm::modules::ImuData6Dof{-globals->imu->gyro_y(), globals->imu->gyro_x(),
-                                                globals->imu->gyro_z() + 0.00075f, -globals->imu->accel_y(),
-                                                globals->imu->accel_x(), globals->imu->accel_z()});
+  cali_ahrs.speed().x() = -globals->imu->gyro_y();
+  cali_ahrs.speed().y() = globals->imu->gyro_x();
+  cali_ahrs.speed().z() = globals->imu->gyro_z();
+  cali_ahrs.accel().x() = -globals->imu->accel_y();
+  cali_ahrs.accel().y() = globals->imu->accel_x();
+  cali_ahrs.accel().z() = globals->imu->accel_z();
+
+  globals->ahrs.Update(rm::modules::ImuData6Dof{
+      Eigen::Vector3f{cali_ahrs.speed().x(), cali_ahrs.speed().y(), cali_ahrs.speed().z() + 0.00075f},
+      Eigen::Vector3f{cali_ahrs.accel().x(), cali_ahrs.accel().y(), cali_ahrs.accel().z()}});
+  cali_ahrs.angle().x() = globals->ahrs.euler_angle().x();
+  cali_ahrs.angle().y() = globals->ahrs.euler_angle().y();
+  cali_ahrs.angle().z() = globals->ahrs.euler_angle().z();
+
+  // globals->imu->Update();
+  // globals->ahrs.Update(rm::modules::ImuData6Dof{-globals->imu->gyro_y(), globals->imu->gyro_x(),
+  //                                               globals->imu->gyro_z() + 0.00075f, -globals->imu->accel_y(),
+  //                                               globals->imu->accel_x(), globals->imu->accel_z()});
   // can 通信
   f32 ammo_speed;
   if (globals->chassis_communicator->ammo_speed() > 20.0f) {
@@ -399,7 +432,7 @@ void GlobalWarehouse::SubLoop500Hz() {
   }
   memcpy(&robot_hp, globals->ref->data().robot_custom_data_3.data, 10);
   globals->aimbot_communicator->UpdateControl(
-      globals->ahrs.euler_angle().yaw, globals->ahrs.euler_angle().pitch, globals->ahrs.euler_angle().roll,
+      cali_ahrs.angle().z(), cali_ahrs.angle().y(), cali_ahrs.angle().x(),
       globals->chassis_communicator->robot_id() ? 103 : 3, globals->aim_mode, globals->imu_count, ammo_speed);
   globals->RCStateUpdate();
   globals->RemoteInputUpdate();

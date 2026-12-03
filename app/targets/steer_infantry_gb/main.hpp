@@ -94,6 +94,18 @@ inline struct GlobalWarehouse {
 
   // 控制器 //
   rm::modules::MahonyAhrs ahrs{500.0f};         ///< 姿态解算器
+  // rm::modules::QuaternionEkfAhrs ahrs{500.0f};         ///< 姿态解算器
+  struct {
+    Eigen::Vector3f angles = Eigen::Vector3f::Zero();
+    Eigen::Vector3f speeds = Eigen::Vector3f::Zero();
+    Eigen::Vector3f accels = Eigen::Vector3f::Zero();
+    Eigen::Vector3f &angle() { return angles; }
+    Eigen::Vector3f &speed() { return speeds; }
+    Eigen::Vector3f &accel() { return accels; }
+    [[nodiscard]] const Eigen::Vector3f &angle() const { return angles; }
+    [[nodiscard]] const Eigen::Vector3f &speed() const { return speeds; }
+    [[nodiscard]] const Eigen::Vector3f &accel() const { return accels; }
+  } cali_ahrs;
   Gimbal2Dof gimbal_controller;                 ///< 二轴双 Yaw 云台控制器
   Shoot3Fric shoot_controller{9, 19.2f, true};  ///< 三摩擦轮发射机构控制器，8发拨盘
   EncoderCounter dail_encoder_counter;          ///< 拨盘电机位置计数器

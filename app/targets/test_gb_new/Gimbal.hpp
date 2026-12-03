@@ -40,8 +40,8 @@ inline class Gimbal {
 
   const f32 sensitivity_yaw_ = 0.01f;     // 云台上部yaw轴灵敏度
   const f32 sensitivity_pitch_ = 0.01f;   // 云台pitch轴灵敏度
-  const f32 highest_pitch_angle_ = 0.4f;  // 云台pitch轴最高（弧度制）
-  const f32 lowest_pitch_angle_ = -0.6f;  // 云台pitch轴最低（弧度制）
+  const f32 highest_pitch_angle_ = 0.55f;  // 云台pitch轴最高（弧度制）
+  const f32 lowest_pitch_angle_ = -0.45f;  // 云台pitch轴最低（弧度制）
 
  public:
   void GimbalInit();

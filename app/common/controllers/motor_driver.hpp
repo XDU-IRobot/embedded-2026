@@ -4,37 +4,50 @@
 #include <librm.hpp>
 #include <limits>
 
+enum class MotorMode {
+  kPos,         // 单位置环
+  kSpeed,       // 单速度环
+  kPosToSpeed,  // 位置速度串级双环
+  kSMC,         // 线性滑模控制
+  kTSMC,        // 终端滑模控制
+  kISMC,        // 积分滑模控制
+};
+
+struct EmptySMC {};
+template <MotorMode M>
+struct SMCSelector { using type = EmptySMC; };
+template <> struct SMCSelector<MotorMode::kSMC> { using type = SMC<SMCMode::kSMC>; };
+template <> struct SMCSelector<MotorMode::kTSMC> { using type = SMC<SMCMode::kTSMC>; };
+template <> struct SMCSelector<MotorMode::kISMC> { using type = SMC<SMCMode::kISMC>; };
+
+template <MotorMode M>
 class MotorDriver {
  public:
   MotorDriver() {
-    state_.mode = Mode::kPosToSpeed;
-    pid_.position.SetDiffFirst(false)
-        .SetCircular(true)
-        .SetCircularCycle(M_PI * 2)
-        .SetFuzzy(true)
-        .SetFuzzyErrorScale(M_PI)
-        .SetDiffLpfAlpha(0.2f);
-    smc_.SetCircularCycle(M_PI * 2, true);
-  };
-
-  enum class Mode {
-    kPos,         // 单位置环
-    kSpeed,       // 单速度环
-    kPosToSpeed,  // 位置速度串级双环
-    kSMC          // 滑模控制
+    if constexpr (M == MotorMode::kSMC || M == MotorMode::kTSMC || M == MotorMode::kISMC) {
+      smc_.SetCircularCycle(M_PI * 2, true);
+    } else if constexpr (M == MotorMode::kPos || M == MotorMode::kSpeed || M == MotorMode::kPosToSpeed) {
+      pid_.position.SetDiffFirst(false)
+          .SetCircular(true)
+          .SetCircularCycle(M_PI * 2)
+          .SetFuzzy(true)
+          .SetFuzzyErrorScale(M_PI)
+          .SetDiffLpfAlpha(0.2f);
+    }
+    if constexpr (M == MotorMode::kPosToSpeed) {
+      this->SetSpeed(std::numeric_limits<float>::infinity());   // 速度不限幅
+    }
   };
 
   void Update(const float raw_position, const float raw_speed, const float dt = 1.f);
   void UpdateWithImu(const float raw_imu_position, const float raw_enc_position, const float input_speed,
                      const float dt);
 
-  void SetMode(const Mode mode);
   void SetSpeed(float target_speed, float speed_feedforward = 0.f);
   void SetPosition(float target_position);
   void SetFeedforward(float speed_feedforward = 0.f, float output_feedforward = 0.f);
   void SetOutputLimits(const float min, const float max, const bool is_enabled = true);  // 最终输出限幅
-  void SetPositionLimits(const float min, const float max,
-                         const bool is_enabled = true);  // 机械位置限幅（无imu，情况下和目标限幅类似）
+  void SetPositionLimits(const float min, const float max, const bool is_enabled = true);  // 机械位置限幅（无imu同目标限幅）
   void SetTargetLimits(const float min, const float max, const bool is_enabled = true);  // 目标值限幅
 
   void Enable(const bool is_enable) { is_enable_ = is_enable; }
@@ -55,7 +68,7 @@ class MotorDriver {
   bool is_target_limits_{false};    // 目标限位，仅对位置模式有效，速度模式无效
   bool is_position_limits_{false};  // 机械限位，仅对位置模式有效，速度模式无效
 
-  SMC<SMCMode::kSMC> smc_;
+  typename SMCSelector<M>::type smc_;
 
   struct {
     rm::modules::PID speed, position;
@@ -63,7 +76,6 @@ class MotorDriver {
 
   struct {
     float speed{}, position{};
-    Mode mode{};
   } state_{};
 
   struct {

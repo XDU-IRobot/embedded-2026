@@ -75,20 +75,26 @@ inline struct GlobalWarehouse {
   rm::device::DeviceManager<1> device_nuc;
 
   // 云台
-  // rm::hal::Serial<1024> *imu_uart{nullptr};
-  // rm::device::HipnucImu *imu{nullptr};
-  rm::device::BMI088 *imu{nullptr};                                                 ///< IMU
+  rm::hal::Serial<1024> *imu_uart{nullptr};
+  rm::device::HipnucImu *imu{nullptr};
+  // rm::device::BMI088 *imu{nullptr};                                                 ///< IMU
   rm::device::DR16 *rc{nullptr};                                                    ///< 遥控器
   rm::device::DmMotor<rm::device::DmMotorControlMode::kMit> *yaw_motor{nullptr};    ///< 云台 Yaw 上电机
   rm::device::DmMotor<rm::device::DmMotorControlMode::kMit> *pitch_motor{nullptr};  ///< 云台 Pitch 电机
 
   // 控制器 //
-  rm::modules::QuaternionEkfAhrs ahrs{500.0f};  ///< 姿态解算器
-  // struct {
-  //   Eigen::Vector3f angles = Eigen::Vector3f::Zero();
-  //   Eigen::Vector3f &euler_angle() { return angles; }
-  //   const Eigen::Vector3f &euler_angle() const { return angles; }
-  // } ahrs;
+  // rm::modules::QuaternionEkfAhrs ahrs{500.0f};  ///< 姿态解算器
+  struct {
+    Eigen::Vector3f angles = Eigen::Vector3f::Zero();
+    Eigen::Vector3f speeds = Eigen::Vector3f::Zero();
+    Eigen::Vector3f accels = Eigen::Vector3f::Zero();
+    Eigen::Vector3f &angle() { return angles; }
+    Eigen::Vector3f &speed() { return speeds; }
+    Eigen::Vector3f &accel() { return accels; }
+    [[nodiscard]] const Eigen::Vector3f &angle() const { return angles; }
+    [[nodiscard]] const Eigen::Vector3f &speed() const { return speeds; }
+    [[nodiscard]] const Eigen::Vector3f &accel() const { return accels; }
+  } cali_ahrs;
   Gimbal2Dof gimbal_controller;  ///< 二轴云台控制器
 
   StateMachineType StateMachine_ = {kNoForce};                     // 当前状态
@@ -117,6 +123,8 @@ inline struct GlobalWarehouse {
   // 函数 //
   void Init();
 
+  void SubLoop1000Hz();
+
   void SubLoop500Hz();
 
   void SubLoop250Hz();
@@ -131,6 +139,8 @@ inline struct GlobalWarehouse {
 
  private:
   void GimbalSMCInit();
+
+  void GimbalUpdate();
 
   void RCStateUpdate();
 

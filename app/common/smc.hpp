@@ -22,6 +22,7 @@ class SMC {
   float angle{0.f};
   float ang_vel{0.f};
   float dt{1.f};
+  float width{1.f};
 
   float target = 0.f;
   float u = 0.f;
@@ -31,46 +32,55 @@ class SMC {
   float p;
 
   // ISMC 专属
-  float C1, C2;
-  float z_integral_ = 0.f;  // 积分累加项
+  // float C1, C2;
+  float z_integral{0.f};  // 积分累加项
+  float z_max{0.f};       // 积分饱和最大值
+  float u1{0.f}, u2{0.f};
 
   SMC() = default;
 
   // ================= 初始化函数 =================
-  void SMCInit(float C, float K, float J, float target, float epsilon, float error_eps, float u_max, float dt) {
+  void SMCInit(float C, float K, float J, float epsilon, float width, float error_eps,
+               float target, float u_max, float dt) {
+    static_assert(Mode == SMCMode::kSMC, "SMCInit requires kSMC mode.");
     this->C = C;
     this->K = K;
     this->J = J;
-    this->target = target;
     this->epsilon = epsilon;
+    this->width = width;
     this->error_eps = error_eps;
+    this->target = target;
     this->u_max = u_max;
     this->dt = dt;
   }
 
-  void TSMCInit(float C, float K, float J, float q, float p, float target, float epsilon, float error_eps, float u_max,
-                float dt) {
+  void TSMCInit(float C, float K, float J, float q, float p, float epsilon, float width, float error_eps,
+                float target, float u_max, float dt) {
+    static_assert(Mode == SMCMode::kTSMC, "TSMCInit requires kTSMC mode.");
     this->C = C;
     this->K = K;
     this->q = q;
     this->p = p;
     this->J = J;
-    this->target = target;
     this->epsilon = epsilon;
+    this->width = width;
     this->error_eps = error_eps;
+    this->target = target;
     this->u_max = u_max;
     this->dt = dt;
   }
 
-  void ISMCInit(float C1, float C2, float K, float J, float target, float epsilon, float error_eps, float u_max,
-                float dt) {
-    this->C1 = C1;
-    this->C2 = C2;
+  void ISMCInit(float C, float K, float J, float z_max, float epsilon, float width, float error_eps,
+                float target, float u_max, float dt) {
+    static_assert(Mode == SMCMode::kISMC, "ISMCInit requires kISMC mode.");
+    this->C = C;
     this->K = K;
     this->J = J;
-    this->target = target;
+    this->z_max = z_max;
     this->epsilon = epsilon;
+    this->width = width;
     this->error_eps = error_eps;
+    this->target = target;
     this->u_max = u_max;
     this->dt = dt;
   }
@@ -103,38 +113,38 @@ class SMC {
     float error_dot = ang_vel - target_dot_;
 
     // 强制死区
-    // if (fabs(error_) < error_eps) {
-    //   u = 0;
-    //   return;
-    // }
+    if (fabs(error_) < error_eps) {
+      u = 0;
+      return;
+    }
 
-    if constexpr (Mode == SMCMode::kSMC) {  // 纯线性滑模
+    if constexpr (Mode == SMCMode::kSMC) {
+      // 纯线性滑模
       s_ = error_dot + C * error_;
-      ds_ = -epsilon * std::tanh(s_) - K * s_;
+      ds_ = -epsilon * std::tanh(s_ / width) - K * s_;
       u = J * (target_ddot_ - C * error_dot + ds_);
-    } else if constexpr (Mode == SMCMode::kTSMC) {  // 终端滑膜
+    } else if constexpr (Mode == SMCMode::kTSMC) {
+      // 终端滑膜
       const float qp = q / p;
       const float e_qp = (error_ < 0) ? -std::pow(std::abs(error_), qp) : std::pow(std::abs(error_), qp);
 
       s_ = error_dot + C * e_qp;
-      ds_ = -epsilon * std::tanh(s_) - K * s_;
+      ds_ = -epsilon * std::tanh(s_ / width) - K * s_;
       u = J * (target_ddot_ + ds_ - C * qp * error_dot * e_qp / (error_));
 
       // // 近端切换线性区
       // if (std::abs(error_) < 1.0f) {
       //   s_ = error_dot + C * error_;
-      //   u = J * (target_ddot_ - C * error_dot - epsilon * std::tanh(s_) - K * s_);
+      //   u = J * (target_ddot_ - C * error_dot - epsilon * std::tanh(s_ / width) - K * s_);
       // }
-    } else if constexpr (Mode == SMCMode::kISMC) {  // 积分滑膜
-      const float sigma = error_dot + C1 * error_;
-
-      if (std::abs(u) < u_max * 0.9f) {
-        z_integral_ += error_ * dt;
-      }
-
-      s_ = sigma + C2 * z_integral_;
-      ds_ = -epsilon * std::tanh(s_) - K * s_;
-      u = J * (target_ddot_ - C1 * error_dot - C2 * error_ + ds_);
+    } else if constexpr (Mode == SMCMode::kISMC) {
+      // 积分滑膜
+      const float sigma = error_dot + C * error_;
+      u2 = K * sigma;
+      z_integral =  std::clamp(z_integral + u2 * dt, -z_max, z_max);
+      s_ =  z_integral;
+      u1 = epsilon * std::tanh(s_ / width);
+      u = J * (target_ddot_ - u1 - u2);
     }
 
     // 统一限幅

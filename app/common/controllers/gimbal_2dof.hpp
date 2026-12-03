@@ -15,11 +15,10 @@ class Gimbal2Dof {
   const float kDegToRad = M_PI / 180.0f;
 
   Gimbal2Dof() {
-    motor_.yaw.SetMode(MotorDriver::Mode::kSMC);
-    motor_.pitch.SetMode(MotorDriver::Mode::kSMC);
     motor_.yaw.SetOutputLimits(-kGm6020VoltageCmdLimit, kGm6020VoltageCmdLimit);
     motor_.pitch.SetOutputLimits(-kDM4310TorqueCmdLimit, kDM4310TorqueCmdLimit);
-    motor_.pitch.SetPositionLimits(-36 * kDegToRad, 10 * kDegToRad, false);
+    // motor_.pitch.SetPositionLimits(-30 * kDegToRad, 30 * kDegToRad, true);
+    // motor_.pitch.SetTargetLimits(-30 * kDegToRad, 30 * kDegToRad, true);
   };
 
   void UpdateFilter(float yaw_position, float yaw_speed, float pitch_position, float pitch_speed, float dt) {
@@ -111,7 +110,8 @@ class Gimbal2Dof {
 
  private:
   struct {
-    MotorDriver yaw, pitch;
+    MotorDriver<MotorMode::kISMC> yaw;
+    MotorDriver<MotorMode::kISMC> pitch;
   } motor_{};
   struct {
     float yaw_position;

@@ -35,7 +35,7 @@ struct WaveGenerator {
   float pulse_width = 0.2f;
   float pulse_skew = 0.5f;
 
-  // 🎯 梯形波参数：三个阶段宽度占比
+  // 梯形波参数：三个阶段宽度占比
   // 剩余部分自动作为低电平（0 电平）
   // 若三者之和 > 1.0，内部会自动等比缩放
   float trap_rise = 0.2f;  // 上升沿占比

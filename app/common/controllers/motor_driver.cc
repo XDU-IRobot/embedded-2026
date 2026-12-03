@@ -21,7 +21,8 @@
  * @param dt 时间间隔，单位 s
  * @note  保证输入单位一致
  */
-void MotorDriver::Update(const float raw_position, const float raw_speed, const float dt) {
+template <MotorMode M>
+void MotorDriver<M>::Update(const float raw_position, const float raw_speed, const float dt) {
   // 计算当前位置和速度
   state_.position = raw_position;
   state_.speed = raw_speed;
@@ -57,7 +58,8 @@ void MotorDriver::Update(const float raw_position, const float raw_speed, const 
  * @note  注意保证编码器方向和 imu 方向一致，否则可能出现暴走!!!
  * @note  保证输入单位一致
  */
-void MotorDriver::UpdateWithImu(const float raw_imu_position, const float raw_enc_position, const float input_speed,
+template <MotorMode M>
+void MotorDriver<M>::UpdateWithImu(const float raw_imu_position, const float raw_enc_position, const float input_speed,
                                 const float dt) {
   // 计算当前位置和速度
   state_.position = raw_imu_position;
@@ -75,49 +77,28 @@ void MotorDriver::UpdateWithImu(const float raw_imu_position, const float raw_en
   if (is_output_limits_) output_ = std::clamp(output_, limits_.min_out, limits_.max_out);
 }
 
-void MotorDriver::CalcOutput(float target_position, const float dt) {
-  switch (state_.mode) {
-    case Mode::kPos: {  // 单位置环
-      pid_.position.Update(target_position, state_.position, dt);
-      output_ = pid_.position.out() + target_.output_ff;
-      break;
-    }
-    case Mode::kSpeed: {  // 单速度环
-      pid_.speed.Update(target_.speed, state_.speed, dt);
-      output_ = pid_.speed.out() + target_.output_ff;
-      break;
-    }
-    case Mode::kPosToSpeed: {  // 位置->速度（双环）
-      pid_.position.Update(target_position, state_.position, dt);
-      // 速度限幅
-      const float speed_limit = std::abs(target_.speed);
-      const float speed_target = std::clamp(pid_.position.out() + target_.speed_ff, -speed_limit, speed_limit);
-      pid_.speed.Update(speed_target, state_.speed, dt);
-      output_ = pid_.speed.out() + target_.output_ff;
-      break;
-    }
-    case Mode::kSMC: {                                              // 滑膜（注：速度设置对滑膜无效果）
-      smc_.Update(target_position, state_.position, state_.speed);  // smc 使用独立的 dt
-      output_ = smc_.u + target_.output_ff;
-    }
-    default:
-      break;
-  }
-}
-
-/**
- * @brief 设置模式
- * @param mode 模式
- * @note 设置模式时会清除目标位置和速度
- */
-void MotorDriver::SetMode(const Mode mode) {
-  state_.mode = mode;
-  // target_.speed = 0;
-  // target_.position = 0;
-  if (state_.mode == Mode::kSpeed) {
-    target_.speed = 0;
-  } else {
-    target_.speed = std::numeric_limits<float>::infinity();  // 当切换为非速度模式时，不做速度限幅
+template <MotorMode M>
+void MotorDriver<M>::CalcOutput(float target_position, const float dt) {
+  if constexpr (M == MotorMode::kPos) {
+    // 单位置环
+    pid_.position.Update(target_position, state_.position, dt);
+    output_ = pid_.position.out() + target_.output_ff;
+  } else if constexpr (M == MotorMode::kSpeed) {
+    // 单速度环
+    pid_.speed.Update(target_.speed, state_.speed, dt);
+    output_ = pid_.speed.out() + target_.output_ff;
+  } else if constexpr (M == MotorMode::kPosToSpeed) {
+    // 位置->速度（双环）
+    pid_.position.Update(target_position, state_.position, dt);
+    // 速度限幅
+    const float speed_limit = std::abs(target_.speed);
+    const float speed_target = std::clamp(pid_.position.out() + target_.speed_ff, -speed_limit, speed_limit);
+    pid_.speed.Update(speed_target, state_.speed, dt);
+    output_ = pid_.speed.out() + target_.output_ff;
+  } else if constexpr (M == MotorMode::kSMC || M == MotorMode::kTSMC || M == MotorMode::kISMC) {
+    // 滑膜（注：速度设置对滑膜无效果）
+    smc_.Update(target_position, state_.position, state_.speed);  // smc 使用独立的 dt
+    output_ = smc_.u + target_.output_ff;
   }
 }
 
@@ -127,8 +108,9 @@ void MotorDriver::SetMode(const Mode mode) {
  * @param speed_feedforward 速度前馈量
  * @note 仅在模式为 kSpeed 时有效
  */
-void MotorDriver::SetSpeed(float target_speed, float speed_feedforward) {
-  if (state_.mode == Mode::kSpeed || state_.mode == Mode::kPosToSpeed) {
+template <MotorMode M>
+void MotorDriver<M>::SetSpeed(float target_speed, float speed_feedforward) {
+  if constexpr (M == MotorMode::kPosToSpeed || M == MotorMode::kSpeed) {
     target_.speed = target_speed;
     target_.speed_ff = speed_feedforward;
   }
@@ -139,8 +121,9 @@ void MotorDriver::SetSpeed(float target_speed, float speed_feedforward) {
  * @param target_position    目标位置
  * @note kSpeed 模式下无效
  */
-void MotorDriver::SetPosition(float target_position) {
-  if (state_.mode != Mode::kSpeed) {
+template <MotorMode M>
+void MotorDriver<M>::SetPosition(float target_position) {
+  if (M != MotorMode::kSpeed) {
     // 目标限幅
     if (is_target_limits_) {
       target_position = std::clamp(target_position, limits_.min_target, limits_.max_target);
@@ -156,7 +139,8 @@ void MotorDriver::SetPosition(float target_position) {
  * @param output_feedforward 输出前馈量
  * @note kSpeed 模式下无效
  */
-void MotorDriver::SetFeedforward(float speed_feedforward, float output_feedforward) {
+template <MotorMode M>
+void MotorDriver<M>::SetFeedforward(float speed_feedforward, float output_feedforward) {
   target_.speed_ff = speed_feedforward;
   target_.output_ff = output_feedforward;
 }
@@ -167,7 +151,8 @@ void MotorDriver::SetFeedforward(float speed_feedforward, float output_feedforwa
  * @param max  输出上限
  * @param is_enabled  是否启用
  */
-void MotorDriver::SetOutputLimits(const float min, const float max, const bool is_enabled) {
+template <MotorMode M>
+void MotorDriver<M>::SetOutputLimits(const float min, const float max, const bool is_enabled) {
   is_output_limits_ = is_enabled;
   limits_.min_out = min;
   limits_.max_out = max;
@@ -179,7 +164,8 @@ void MotorDriver::SetOutputLimits(const float min, const float max, const bool i
  * @param max  位置上限，单位 rad
  * @param is_enabled  是否启用
  */
-void MotorDriver::SetPositionLimits(const float min, const float max, const bool is_enabled) {
+template <MotorMode M>
+void MotorDriver<M>::SetPositionLimits(const float min, const float max, const bool is_enabled) {
   is_position_limits_ = is_enabled;
   limits_.min_position = min;
   limits_.max_position = max;
@@ -191,7 +177,8 @@ void MotorDriver::SetPositionLimits(const float min, const float max, const bool
  * @param max  目标上限，单位 rad
  * @param is_enabled  是否启用
  */
-void MotorDriver::SetTargetLimits(const float min, const float max, const bool is_enabled) {
+template <MotorMode M>
+void MotorDriver<M>::SetTargetLimits(const float min, const float max, const bool is_enabled) {
   is_target_limits_ = is_enabled;
   limits_.min_target = min;
   limits_.max_target = max;
@@ -206,7 +193,8 @@ void MotorDriver::SetTargetLimits(const float min, const float max, const bool i
  * @note 仅在 is_position_limits_ 为 true 时生效
  * @note 注意保证编码器方向和世界坐标方向一致，否则可能出现错误的限幅
  */
-float MotorDriver::ApplyPositionLimits(float target_world_pos, float current_world_pos, float encoder_pos) const {
+template <MotorMode M>
+float MotorDriver<M>::ApplyPositionLimits(float target_world_pos, float current_world_pos, float encoder_pos) const {
   if (!is_position_limits_) return target_world_pos;
   // 把世界目标映射到编码器坐标系
   const float enc_target = encoder_pos + (target_world_pos - current_world_pos);
@@ -215,3 +203,10 @@ float MotorDriver::ApplyPositionLimits(float target_world_pos, float current_wor
   // 计算 clamp 量，等价地施加到世界目标上
   return target_world_pos + (enc_clamped - enc_target);
 }
+
+template class MotorDriver<MotorMode::kPos>;
+template class MotorDriver<MotorMode::kSpeed>;
+template class MotorDriver<MotorMode::kPosToSpeed>;
+template class MotorDriver<MotorMode::kSMC>;
+template class MotorDriver<MotorMode::kTSMC>;
+template class MotorDriver<MotorMode::kISMC>;

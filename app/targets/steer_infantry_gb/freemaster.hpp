@@ -16,10 +16,13 @@ struct FreemasterSMCData {
   float K{};          ///< 线性趋近项系数
   float J{};          ///< 输出尺度系数，沿用当前控制律中的 J
   float epsilon{};    ///< 饱和切换项系数
-  float q{};          ///< 终端滑模指数的分子，指数为 q / p
-  float p{};          ///< 终端滑模指数的分母，必须大于 0
+  float q{};          ///< TSMC 的分子，指数为 q / p
+  float p{};          ///< TSMC 指数的分母，必须大于 0
   float error_eps{};  ///< 位置误差死区，单位 rad，必须大于 0
-  float u_max{};      ///< SMC 输出限幅，单位为电机指令标度
+  float u_max{};      ///< SMC 输出限幅，单位 N*m
+  float dt{};         ///< SMC 间隔时间，单位 s
+  float width{};      ///< SMC tanh 宽度
+  float z_max{};      ///< ISMC z 积分饱和值
 
   // ---------- 只读状态 ----------
   float set{};             ///< SMC 位置目标，单位 rad
@@ -28,6 +31,8 @@ struct FreemasterSMCData {
   float error{};           ///< SMC 最近一次计算的圆周误差：feedback - set
   float s{};               ///< 滑模面值，停用或进入误差死区时置 0
   float out{};             ///< SMC 限幅后的输出，尚未经过电机最终限幅
+  float u1{};              ///< ISMC u1 输出
+  float u2{};              ///< ISMC u2 输出
   std::uint8_t enabled{};  ///< 控制器是否启用：0 停用，1 启用
 };
 
@@ -165,7 +170,7 @@ struct FreemasterData {
 inline volatile FreemasterData freemaster_data{};  ///< FreeMASTER 读取的 100 Hz 全局数据快照
 
 inline void freemaster_init() {
-  const auto init_smc = [](volatile FreemasterSMCData &data, const SMC &smc) {
+  const auto init_smc = [](volatile FreemasterSMCData &data, auto &smc) {
     data.C = smc.C;
     data.K = smc.K;
     data.J = smc.J;
@@ -174,6 +179,12 @@ inline void freemaster_init() {
     data.p = smc.p;
     data.error_eps = smc.error_eps;
     data.u_max = smc.u_max;
+    data.u_max = smc.u_max;
+    data.dt = smc.dt;
+    data.u1 = smc.u1;
+    data.u2 = smc.u2;
+    data.width = smc.width;
+    data.z_max = smc.z_max;
   };
 
   init_smc(freemaster_data.gimbal_output.yaw_smc, globals->gimbal_controller.motor().yaw.smc());
@@ -204,16 +215,21 @@ inline void freemaster() {
     destination.out = source.out();
   };
 
-  const auto copy_smc = [](volatile FreemasterSMCData &data, SMC &smc) {
+  const auto copy_smc = [](volatile FreemasterSMCData &data, auto &smc) {
     smc.C = data.C;
     smc.K = data.K;
     smc.J = data.J;
     smc.epsilon = data.epsilon;
     smc.q = data.q;
     smc.p = data.p;
+    smc.width = data.width;
+    smc.z_max = data.z_max;
     smc.error_eps = data.error_eps;
     smc.u_max = data.u_max;
+    smc.dt = data.dt;
 
+    data.u1 = smc.u1;
+    data.u2 = smc.u2 / 50;
     data.set = smc.target;
     data.feedback = smc.angle;
     data.speed = smc.ang_vel;
@@ -247,9 +263,9 @@ inline void freemaster() {
   // freemaster_data.gimbal_feedback.yaw = globals->ahrs.euler_angle().yaw;
   // freemaster_data.gimbal_feedback.pitch = globals->ahrs.euler_angle().pitch;
   // freemaster_data.gimbal_feedback.roll = globals->ahrs.euler_angle().roll;
-  freemaster_data.gimbal_feedback.yaw = globals->ahrs.euler_angle().yaw * kRadToDeg;
-  freemaster_data.gimbal_feedback.pitch = globals->ahrs.euler_angle().pitch * kRadToDeg;
-  freemaster_data.gimbal_feedback.roll = globals->ahrs.euler_angle().roll * kRadToDeg;
+  freemaster_data.gimbal_feedback.yaw = globals->ahrs.euler_angle().z() * kRadToDeg;
+  freemaster_data.gimbal_feedback.pitch = globals->ahrs.euler_angle().y() * kRadToDeg;
+  freemaster_data.gimbal_feedback.roll = globals->ahrs.euler_angle().x() * kRadToDeg;
   freemaster_data.gimbal_feedback.gyro_x = globals->imu->gyro_x();
   freemaster_data.gimbal_feedback.gyro_y = globals->imu->gyro_y();
   freemaster_data.gimbal_feedback.gyro_z = globals->imu->gyro_z();
@@ -313,9 +329,9 @@ inline void freemaster() {
   freemaster_data.gimbal_output.yaw_controller_out = globals->gimbal_controller.output().yaw / 30000 * 10;
   freemaster_data.gimbal_output.pitch_controller_out = globals->gimbal_controller.output().pitch / 7 * 40;
   freemaster_data.gimbal_output.yaw_error =
-      (globals->gimbal_controller.target().yaw_position - globals->ahrs.euler_angle().yaw) * kRadToDeg;
+      (globals->gimbal_controller.target().yaw_position - globals->gimbal_controller.state().yaw_position) * kRadToDeg;
   freemaster_data.gimbal_output.pitch_error =
-      (globals->gimbal_controller.target().pitch_position - globals->ahrs.euler_angle().pitch) * kRadToDeg;
+      (globals->gimbal_controller.target().pitch_position - globals->gimbal_controller.state().pitch_position) * kRadToDeg;
   freemaster_data.gimbal_output.yaw_feedforward_torque = gimbal->yaw_feedforward_torque();
   freemaster_data.gimbal_output.yaw_motor_command = gimbal->yaw_command();
   freemaster_data.gimbal_output.pitch_motor_command = gimbal->pitch_command();

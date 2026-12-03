@@ -14,11 +14,12 @@ using namespace rm;
 
 void MainLoop() {
   globals->time++;
-  globals->SubLoop500Hz();
-  if (globals->time % 2 == 0) globals->SubLoop250Hz();
-  if (globals->time % 5 == 0) globals->SubLoop100Hz();
-  if (globals->time % 10 == 0) globals->SubLoop50Hz();
-  if (globals->time % 50 == 0) globals->SubLoop10Hz();
+  globals->SubLoop1000Hz();
+  if (globals->time % 2 == 0) globals->SubLoop500Hz();
+  if (globals->time % 4 == 0) globals->SubLoop250Hz();
+  if (globals->time % 10 == 0) globals->SubLoop100Hz();
+  if (globals->time % 20 == 0) globals->SubLoop50Hz();
+  if (globals->time % 100 == 0) globals->SubLoop10Hz();
 }
 
 extern "C" [[noreturn]] void AppMain(void) {
@@ -27,13 +28,21 @@ extern "C" [[noreturn]] void AppMain(void) {
   gimbal = new Gimbal;
   globals->Init();
 
-  // 创建主循环定时任务，定频500Hz
-  TimerTask mainloop_500hz{
+  // // 创建主循环定时任务，定频 500Hz
+  // TimerTask mainloop_500hz{
+  //     &htim13,                                   //
+  //     etl::delegate<void()>::create<MainLoop>()  //
+  // };
+  // mainloop_500hz.SetPrescalerAndPeriod(168 - 1, 1000 - 1);  // 84MHz / 168 / 1000 = 500Hz
+  // mainloop_500hz.Start();
+
+  // 创建主循环定时任务，定频 1000Hz
+  TimerTask mainloop_1khz{
       &htim13,                                   //
       etl::delegate<void()>::create<MainLoop>()  //
   };
-  mainloop_500hz.SetPrescalerAndPeriod(168 - 1, 1000 - 1);  // 84MHz / 168 / 1000 = 500Hz
-  mainloop_500hz.Start();
+  mainloop_1khz.SetPrescalerAndPeriod(84 - 1, 1000 - 1);  // 84MHz / 84 / 1000 = 1000Hz
+  mainloop_1khz.Start();
 
   for (;;) {
     __WFI();
@@ -50,10 +59,10 @@ void GlobalWarehouse::Init() {
   dbus = new rm::hal::Serial<18>{huart3, false, true};
   ident_uart = new rm::hal::Serial<128>{huart6, false, true};
 
-  // imu_uart = new rm::hal::Serial<1024>{huart1, false, true};
-  // imu = new rm::device::HipnucImu{*imu_uart};
+  imu_uart = new rm::hal::Serial<1024>{huart1, false, true};
+  imu = new rm::device::HipnucImu{*imu_uart};
   // imu->SetHeartbeatTimeout(std::chrono::milliseconds(100));
-  imu = new rm::device::BMI088{hspi1, CS1_ACCEL_GPIO_Port, CS1_ACCEL_Pin, CS1_GYRO_GPIO_Port, CS1_GYRO_Pin};
+  // imu = new rm::device::BMI088{hspi1, CS1_ACCEL_GPIO_Port, CS1_ACCEL_Pin, CS1_GYRO_GPIO_Port, CS1_GYRO_Pin};
   rc = new rm::device::DR16{*dbus};
   rc->SetHeartbeatTimeout(std::chrono::milliseconds(100));
   // DM4310 MIT：CAN2 反馈 ID 0x12，控制 ID 0x02
@@ -75,7 +84,7 @@ void GlobalWarehouse::Init() {
   can2->SetFilter(0, 0);
   can1->Begin();
   can2->Begin();
-  // imu->Begin();
+  imu->Begin();
   rc->Begin();
   ident_uart->Start();
   buzzer->Init();
@@ -97,26 +106,77 @@ void GlobalWarehouse::Init() {
 
 void GlobalWarehouse::GimbalSMCInit() {
   // 初始化 SMC
-  // gimbal_controller.motor().yaw.smc().SMCInit(30, 400, 0, 0.001, 21, 27, 30000, 90, 0.5, 1.0);
-  // gimbal_controller.motor().pitch.smc().SMCInit(33, 380, 0, 0.0, 21, 27, 10, 0.005, 10, 1.0);
-  gimbal_controller.motor().yaw.smc().SMCInit(50, 35, 0.006, 0, 10, 0.01, 5, 1);
-  gimbal_controller.motor().pitch.smc().SMCInit(50, 60, 0.006, 0, 10, 0.01, 5, 1);
-  // gimbal_controller.motor().yaw.smc().ISMCInit(50, 50, 35, 0.002, 0, 10, 0.01, 5, 0.002);
-  // gimbal_controller.motor().pitch.smc().ISMCInit(50, 50, 60, 0.002, 0, 10, 0.01, 5, 0.002);
+  gimbal_controller.motor().yaw.smc().SMCInit(30, 60, 0.004, 10, 1, 0.0, 0, 5, 1);
+  gimbal_controller.motor().pitch.smc().SMCInit(50, 100, 0.005, 10, 1, 0.0, 0, 5, 1);
+  // gimbal_controller.motor().yaw.smc().ISMCInit(10, 30, 0.005, 10, 10, 30, 0.01, 5, 0, 0.002);
+  // gimbal_controller.motor().pitch.smc().ISMCInit(10, 30, 0.00, 10, 10, 30, 0.01, 5, 0, 0.002);
 }
 
 void GlobalWarehouse::GimbalPIDInit() {
   // 初始化 PID (dt = 1.0f)
+  // // Yaw PID 参数
+  // gimbal_controller.motor().yaw.pid().position.SetKp(20.0f).SetKi(0.0f).SetKd(100.0f).SetMaxOut(10000.0f).SetMaxIout(0.0f);
+  // gimbal_controller.motor().yaw.pid().speed.SetKp(0.5f).SetKi(0.0f).SetKd(0.0f).SetMaxOut(4.0f).SetMaxIout(0.0f);
+  // // pitch PID 参数
+  // gimbal_controller.motor().pitch.pid().position.SetKp(60.0f).SetKi(0.0f).SetKd(700.0f).SetMaxOut(10000.0f).SetMaxIout(0.0f);
+  // gimbal_controller.motor().pitch.pid().speed.SetKp(0.f).SetKi(0.0f).SetKd(0.0f).SetMaxOut(4.0f).SetMaxIout(0.0f);
+
   // Yaw PID 参数
-  // gimbal_controller.motor().yaw.pid().position.SetKp(380.0f).SetKi(0.0f).SetKd(9000.0f).SetMaxOut(12000.0f).SetMaxIout(0.0f);
-  // gimbal_controller.motor().yaw.pid().speed.SetKp(580.0f).SetKi(0.0f).SetKd(0.0f).SetMaxOut(15000.0f).SetMaxIout(0.0f);
-  gimbal_controller.motor().yaw.pid().position.SetKp(20.0f).SetKi(0.0f).SetKd(100.0f).SetMaxOut(10000.0f).SetMaxIout(
-      0.0f);
-  gimbal_controller.motor().yaw.pid().speed.SetKp(0.5f).SetKi(0.0f).SetKd(0.0f).SetMaxOut(10.0f).SetMaxIout(0.0f);
+  gimbal_controller.motor().yaw.pid().position.SetKp(20.0f).SetKi(0.0f).SetKd(3.0f).SetMaxOut(10000.0f).SetMaxIout(0.0f);
+  gimbal_controller.motor().yaw.pid().speed.SetKp(0.4f).SetKi(0.0f).SetKd(0.2f).SetMaxOut(10.0f).SetMaxIout(0.0f);
   // pitch PID 参数
-  gimbal_controller.motor().pitch.pid().position.SetKp(60.0f).SetKi(0.0f).SetKd(700.0f).SetMaxOut(10000.0f).SetMaxIout(
-      0.0f);
-  gimbal_controller.motor().pitch.pid().speed.SetKp(0.5f).SetKi(0.0f).SetKd(0.0f).SetMaxOut(10.0f).SetMaxIout(0.0f);
+  gimbal_controller.motor().pitch.pid().position.SetKp(18.0f).SetKi(0.0f).SetKd(2.0f).SetMaxOut(10000.0f).SetMaxIout(0.0f);
+  gimbal_controller.motor().pitch.pid().speed.SetKp(0.4f).SetKi(0.0f).SetKd(0.15f).SetMaxOut(10.0f).SetMaxIout(0.0f);
+}
+
+void GlobalWarehouse::GimbalUpdate() {
+  // 期望矫正输出
+  // yaw 位置：左移动：数值+  右移动：数值-     速度：左移动：数值+  右移动：数值-
+  // pitch 位置：上移动：数值-  下移动：数值+     速度：上移动：数值-  下移动：数值+
+
+  // // 测量 Bmi088
+  // // yaw 位置：左移动：数值+  右移动：数值-     速度：左移动：数值+  右移动：数值-
+  // // pitch 位置：上移动：数值-  下移动：数值+     速度：上移动：数值-  下移动：数值+
+  // globals->imu->Update();
+  // cali_ahrs.speed().x() = -globals->imu->gyro_x();
+  // cali_ahrs.speed().y() = -globals->imu->gyro_y();
+  // cali_ahrs.speed().z() = globals->imu->gyro_z();
+  // cali_ahrs.accel().x() = -globals->imu->accel_x();
+  // cali_ahrs.accel().y() = -globals->imu->accel_y();
+  // cali_ahrs.accel().z() = globals->imu->accel_z();
+  // globals->ahrs.Update(rm::modules::ImuData6Dof{
+  //     Eigen::Vector3f{-globals->imu->gyro_x(), -globals->imu->gyro_y(), globals->imu->gyro_z() + 0.001f},
+  //     Eigen::Vector3f{-globals->imu->accel_x(), -globals->imu->accel_y(), globals->imu->accel_z()}});
+  // cali_ahrs.angle().x() = globals->ahrs.euler_angle().x();
+  // cali_ahrs.angle().y() = globals->ahrs.euler_angle().y();
+  // cali_ahrs.angle().z() = globals->ahrs.euler_angle().z();
+
+  // 测量 Hipnuc（pitch 轴速度解析错误变成 roll 轴速度）
+  // yaw 位置：左移动：数值+  右移动：数值-     速度：左移动：数值-  右移动：数值+
+  // pitch 位置：上移动：数值-  下移动：数值+     速度：上移动：数值+  下移动：数值-（gyrp_x）
+  cali_ahrs.angle().x() = imu->roll();
+  cali_ahrs.angle().y() = imu->pitch();
+  cali_ahrs.angle().z() = imu->yaw();
+  cali_ahrs.speed().x() = imu->gyro_y();
+  cali_ahrs.speed().y() = -imu->gyro_x();
+  cali_ahrs.speed().z() = -imu->gyro_z();
+  cali_ahrs.accel().x() = imu->acc_x();
+  cali_ahrs.accel().y() = -imu->acc_y();
+  cali_ahrs.accel().z() = -imu->acc_z();
+
+  // globals->ahrs.Update(rm::modules::ImuData6Dof{-globals->imu->gyro_y(), globals->imu->gyro_x(),
+  //                                               globals->imu->gyro_z() + 0.00075f, -globals->imu->accel_y(),
+  //                                               globals->imu->accel_x(), globals->imu->accel_z()});
+  // globals->ahrs.Update(rm::modules::ImuData6Dof{
+  //     Eigen::Vector3f{-globals->imu->gyro_x(), -globals->imu->gyro_y(), globals->imu->gyro_z() + 0.001f},
+  //     Eigen::Vector3f{-globals->imu->accel_x(), -globals->imu->accel_y(), globals->imu->accel_z()}});
+  // globals->ahrs.Update(rm::modules::ImuData6Dof{
+  //     Eigen::Vector3f{-globals->imu->gyro_x(), -globals->imu->gyro_y(), globals->imu->gyro_z() + 0.001f},
+  //     Eigen::Vector3f{-globals->imu->acc_x(), -globals->imu->acc_y(), globals->imu->acc_z()}});
+
+  gimbal->GimbalTask();
+  globals->yaw_motor->SetMitCommand(0, 0, gimbal->yaw_torque_, 0, 0);
+  globals->pitch_motor->SetMitCommand(0, 0, gimbal->pitch_torque_, 0, 0);
 }
 
 void GlobalWarehouse::RCStateUpdate() {
@@ -268,30 +328,24 @@ void GlobalWarehouse::Music() {
   }
 }
 
+void GlobalWarehouse::SubLoop1000Hz() {
+}
+
 void GlobalWarehouse::SubLoop500Hz() {
-  globals->imu->Update();
-  // globals->ahrs.Update(rm::modules::ImuData6Dof{-globals->imu->gyro_y(), globals->imu->gyro_x(),
-  //                                               globals->imu->gyro_z() + 0.00075f, -globals->imu->accel_y(),
-  //                                               globals->imu->accel_x(), globals->imu->accel_z()});
-  globals->ahrs.Update(rm::modules::ImuData6Dof{
-      Eigen::Vector3f{-globals->imu->gyro_x(), -globals->imu->gyro_y(), globals->imu->gyro_z() + 0.001f},
-      Eigen::Vector3f{-globals->imu->accel_x(), -globals->imu->accel_y(), globals->imu->accel_z()}});
-  // globals->ahrs.Update(rm::modules::ImuData6Dof{
-  //     Eigen::Vector3f{-globals->imu->gyro_x(), -globals->imu->gyro_y(), globals->imu->gyro_z() + 0.001f},
-  //     Eigen::Vector3f{-globals->imu->acc_x(), -globals->imu->acc_y(), globals->imu->acc_z()}});
-  // ahrs.euler_angle().x() = imu->roll();
-  // ahrs.euler_angle().y() = imu->pitch();
-  // ahrs.euler_angle().z() = imu->yaw();
-  // can 通信
-  globals->aimbot_communicator->UpdateControl(globals->ahrs.euler_angle().z(), globals->ahrs.euler_angle().y(),
-                                              globals->ahrs.euler_angle().x(), globals->aimbot_robot_id,
-                                              globals->aim_mode, globals->imu_count, globals->aimbot_bullet_speed);
+  GimbalUpdate();
+  // can 通信，发送给自瞄
+  globals->aimbot_communicator->UpdateControl(
+    globals->cali_ahrs.angle().z(),
+    globals->cali_ahrs.angle().y(),
+    globals->cali_ahrs.angle().x(),
+    globals->aimbot_robot_id,
+    globals->aim_mode,
+    globals->imu_count,
+    globals->aimbot_bullet_speed);
+
   globals->RCStateUpdate();
   globals->RemoteInputUpdate();
   globals->AimModeUpdate();
-  gimbal->GimbalTask();
-  globals->yaw_motor->SetMitCommand(0, 0, gimbal->yaw_torque_, 0, 0);
-  globals->pitch_motor->SetMitCommand(0, 0, gimbal->pitch_torque_, 0, 0);
 
   globals->yaw_wave.Update(0.002f);
   globals->pitch_wave.Update(0.002f);

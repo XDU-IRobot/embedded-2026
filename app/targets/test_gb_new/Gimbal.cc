@@ -67,8 +67,8 @@ int AppendFloat(char *buffer, size_t size, f32 value) {
 }  // namespace
 
 void Gimbal::GimbalInit() {
-  gimbal->gimbal_yaw_target_ = globals->ahrs.euler_angle().z();
-  gimbal->gimbal_pitch_target_ = globals->ahrs.euler_angle().y();
+  gimbal->gimbal_yaw_target_ = globals->cali_ahrs.angle().z();
+  gimbal->gimbal_pitch_target_ = globals->cali_ahrs.angle().y();
   gimbal->last_yaw_target = gimbal->gimbal_yaw_target_;
   gimbal->last_pitch_target_ = gimbal->gimbal_pitch_target_;
   gimbal->last_yaw_speed_ref_ = 0.0f;
@@ -119,7 +119,7 @@ void Gimbal::GimbalRCTargetUpdate() {
       rm::modules::Map(globals->remote_input.left_y * 660.0f + 30.0f * static_cast<f32>(globals->remote_input.mouse_y),
                        -660, 660, -gimbal->sensitivity_pitch_, gimbal->sensitivity_pitch_);
   gimbal->gimbal_yaw_target_ =
-      rm::modules::Wrap(gimbal->gimbal_yaw_target_, -static_cast<f32>(M_PI), M_PI);  // yaw轴限位
+      rm::modules::Wrap(gimbal->gimbal_yaw_target_, -static_cast<f32>(M_PI), static_cast<f32>(M_PI));  // yaw轴限位
   gimbal->gimbal_pitch_target_ = rm::modules::Clamp(gimbal->gimbal_pitch_target_,    // pitch轴限位
                                                     gimbal->lowest_pitch_angle_, gimbal->highest_pitch_angle_);
   // 遥控模式：从位置目标差分得到速度/加速度
@@ -278,11 +278,11 @@ void Gimbal::GimbalDisableUpdate() {
   globals->aim_mode = 0x01;
   // globals->gimbal_controller.EnableSpeedPid(true);
   globals->gimbal_controller.Enable(false);
-  gimbal->gimbal_yaw_target_ = globals->ahrs.euler_angle().z();
-  gimbal->gimbal_pitch_target_ = globals->ahrs.euler_angle().y();
-  // // TODO
-  // gimbal->gimbal_yaw_target_ = globals->yaw_motor->pos();
-  // gimbal->gimbal_pitch_target_ = globals->pitch_motor->pos();
+  // gimbal->gimbal_yaw_target_ = globals->cali_ahrs.angle().z();
+  // gimbal->gimbal_pitch_target_ = globals->cali_ahrs.angle().y();
+  // TODO
+  gimbal->gimbal_yaw_target_ = globals->yaw_motor->pos();
+  gimbal->gimbal_pitch_target_ = globals->pitch_motor->pos();
 
   gimbal->GimbalMoveUpdate();
   gimbal->yaw_torque_ = 0.f;
@@ -356,8 +356,8 @@ void Gimbal::GimbalMoveUpdate() {
     //                                                 -static_cast<f32>(M_PI), static_cast<f32>(M_PI));
   }
 
-  // const f32 pitch_ff_nm = PitchGravity::Model::Calc(0.83432, 2.92575, globals->ahrs.euler_angle().y()) + 0.01f;
-  const f32 pitch_ff_nm = PitchGravity::Model::Calc(0.95, 2.92575, globals->ahrs.euler_angle().y()) + 0.01f;
+  // const f32 pitch_ff_nm = PitchGravity::Model::Calc(0.83432, 2.92575, globals->cali_ahrs.angle().y()) + 0.01f;
+  const f32 pitch_ff_nm = PitchGravity::Model::Calc(0.95, 2.92575, globals->cali_ahrs.angle().y()) + 0.01f;
   // const f32 pitch_ff_nm = 0.0f;
   const f32 yaw_ff_cmd = 0.0f;
   globals->gimbal_controller.SetTarget(yaw_target_for_controller, pitch_target_for_controller);
@@ -365,44 +365,52 @@ void Gimbal::GimbalMoveUpdate() {
   globals->gimbal_controller.SetPitchFeedforward(0, pitch_ff_nm);
 
   // // 无 imu 更新
-  // globals->gimbal_controller.Update(globals->yaw_motor->pos(), globals->imu->gyro_z(),
-  //                                   globals->pitch_motor->pos(), -globals->imu->gyro_y(), Ts);
+  // globals->gimbal_controller.Update(globals->yaw_motor->pos(), globals->yaw_motor->vel(),
+  //                                   globals->pitch_motor->pos(), globals->pitch_motor->vel(), Ts);
 
-  // imu 更新 imu 速度输入
-  globals->gimbal_controller.UpdateWithImu(globals->ahrs.euler_angle().z(), globals->yaw_motor->pos(),
-                                           globals->imu->gyro_z(), globals->ahrs.euler_angle().y(),
-                                           globals->pitch_motor->pos(), -globals->imu->gyro_y(), Ts);
+  // 编码器 更新，imu 速度
+  globals->gimbal_controller.Update(globals->yaw_motor->pos(), globals->cali_ahrs.speed().z(),
+                                    globals->pitch_motor->pos(), globals->cali_ahrs.speed().y(), Ts);
+
+  // // imu 更新 imu 速度输入
+  // globals->gimbal_controller.UpdateWithImu(
+  //   globals->cali_ahrs.angle().z(),
+  //   globals->yaw_motor->pos(),
+  //   globals->cali_ahrs.speed().z(),
+  //   globals->cali_ahrs.angle().y(),
+  //   globals->pitch_motor->pos(),
+  //   globals->cali_ahrs.speed().y(), Ts);
 
   // // imu 更新 编码器速度输入
   // globals->gimbal_controller.UpdateWithImu(
-  //   globals->ahrs.euler_angle().yaw,
+  //   globals->cali_ahrs.angle().z(),
   //   globals->yaw_motor->pos(),
   //   globals->yaw_motor->vel(),
-  //   globals->ahrs.euler_angle().pitch,
+  //   globals->cali_ahrs.angle().y(),
   //   globals->pitch_motor->pos(),
   //   globals->pitch_motor->vel(), Ts);
 
   // // 过滤器
   // globals->gimbal_controller.UpdateFilter(
-  //   globals->ahrs.euler_angle().yaw, globals->imu->gyro_z(),
-  //   globals->ahrs.euler_angle().pitch, globals->imu->gyro_y(), Ts);
+  //   globals->cali_ahrs.angle().z(), globals->cali_ahrs.speed().z(),
+  //   globals->cali_ahrs.angle().y(), globals->cali_ahrs.speed().y(), Ts);
   // globals->gimbal_controller.UpdateWithImu(
-  //   globals->ahrs.euler_angle().yaw,
+  //   globals->cali_ahrs.angle().z(),
   //   globals->yaw_motor->pos(),
   //   globals->gimbal_controller.filter().yaw_speed.out,
-  //   globals->ahrs.euler_angle().pitch,
+  //   globals->cali_ahrs.angle().y(),
   //   globals->pitch_motor->pos(),
   //   globals->gimbal_controller.filter().pitch_speed.out, Ts);
 
   // // 死区
   // const float deadband = 0.03f;
-  // float yaw_speed_filter = (std::abs(globals->imu->gyro_z()) < deadband) ? 0 : globals->imu->gyro_z();
-  // float pitch_speed_filter = (std::abs(globals->imu->gyro_y()) < deadband) ? 0 : globals->imu->gyro_y();
+  // float yaw_speed_filter = (std::abs(globals->cali_ahrs.speed().z()) < deadband) ? 0 : globals->cali_ahrs.speed().z();
+  // float pitch_speed_filter = (std::abs(globals->cali_ahrs.speed().y()) < deadband) ? 0 : globals->cali_ahrs.speed().y();
   // globals->gimbal_controller.UpdateWithImu(
-  //   globals->ahrs.euler_angle().yaw,
+  //   globals->cali_ahrs.angle().z(),
   //   globals->yaw_motor->pos(),
   //   yaw_speed_filter,
-  //   globals->ahrs.euler_angle().pitch,
+  //   globals->cali_ahrs.angle().y(),
   //   globals->pitch_motor->pos(),
   //   pitch_speed_filter, Ts);
 
@@ -414,7 +422,7 @@ void Gimbal::GimbalPitchGravityCalc() {
   static bool success_announced = false;
 
   gimbal_pitch_target_ =
-      pitch_sampler_.Update(globals->ahrs.euler_angle().y(), globals->imu->gyro_y(), pitch_torque_, Ts);
+      pitch_sampler_.Update(globals->cali_ahrs.angle().y(), globals->cali_ahrs.speed().y(), pitch_torque_, Ts);
   if (pitch_sampler_.IsSampling()) {
     success_announced = false;
   }
