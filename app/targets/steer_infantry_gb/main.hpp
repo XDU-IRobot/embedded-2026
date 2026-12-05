@@ -159,11 +159,12 @@ inline struct GlobalWarehouse {
 
   void SubLoop10Hz();
 
- private:
+ public:
   void GimbalSMCInit();
 
   void GimbalPIDInit();
 
+ private:
   void ChassisPIDInit();
 
   void ShootPIDInit();

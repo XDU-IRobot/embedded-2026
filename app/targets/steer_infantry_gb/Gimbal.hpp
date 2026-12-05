@@ -108,17 +108,17 @@ inline class Gimbal {
 
   void GimbalDownYawFollow();
 
-  void GimbalMovePIDUpdate();
+  // void GimbalMovePIDUpdate();
 
   void ApplyNormalGimbalPID();
 
-  void ApplyIdentifyGimbalPID();
+  // void ApplyIdentifyGimbalPID();
 
   void GimbalIdentifyUpdate();
 
   void GimbalIdentifyTargetUpdate();
 
-  void GimbalIdentifyPIDUpdate();
+  void GimbalIdentifyMoveUpdate();
 
   void GimbalFfVerifyUpdate();
 
@@ -143,6 +143,8 @@ inline class Gimbal {
   void GimbalMoveUpdate();
 
   void GimbalPitchGravityCalc();
+
+  void SetEncoderZero();
 } *gimbal;
 
 #endif  // GIMBAL_HPP

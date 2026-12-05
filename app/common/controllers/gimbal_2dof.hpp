@@ -60,7 +60,7 @@ class Gimbal2Dof {
     state_.pitch_position = pitch_imu_position;
     state_.pitch_speed = pitch_speed;
 
-    dt = 1.f;
+    // dt = 1.f;
     motor_.yaw.UpdateWithImu(yaw_imu_position, yaw_enc_position, yaw_speed, dt);
     motor_.pitch.UpdateWithImu(pitch_imu_position, pitch_enc_position, pitch_speed, dt);
 

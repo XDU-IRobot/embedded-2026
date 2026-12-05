@@ -2,8 +2,8 @@ import serial
 import csv
 import sys
 
-PORT = 'COM26'
-BAUDRATE = 460800
+PORT = 'COM15'
+BAUDRATE = 921600
 OUTPUT_FILE = 'ident_data.csv'
 
 

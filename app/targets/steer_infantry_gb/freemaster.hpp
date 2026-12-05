@@ -265,7 +265,8 @@ inline void freemaster() {
 
   // freemaster_data.gimbal_target.yaw = gimbal->yaw_target();
   // freemaster_data.gimbal_target.pitch = gimbal->pitch_target();
-  freemaster_data.gimbal_target.yaw = globals->gimbal_controller.target().yaw_position * kRadToDeg;
+  // freemaster_data.gimbal_target.yaw = globals->gimbal_controller.target().yaw_position * kRadToDeg;
+  freemaster_data.gimbal_target.yaw = rm::modules::Wrap(static_cast<float>(globals->gimbal_controller.target().yaw_position), -static_cast<f32>(M_PI), static_cast<f32>(M_PI)) * kRadToDeg;
   freemaster_data.gimbal_target.pitch = globals->gimbal_controller.target().pitch_position * kRadToDeg;
   freemaster_data.gimbal_target.yaw_speed = gimbal->yaw_speed_reference();
   freemaster_data.gimbal_target.pitch_speed = gimbal->pitch_speed_reference();
@@ -286,7 +287,8 @@ inline void freemaster() {
   freemaster_data.gimbal_feedback.controller_yaw_speed = globals->gimbal_controller.state().yaw_speed;
   freemaster_data.gimbal_feedback.controller_pitch_position = globals->gimbal_controller.state().pitch_position;
   freemaster_data.gimbal_feedback.controller_pitch_speed = globals->gimbal_controller.state().pitch_speed;
-  freemaster_data.gimbal_feedback.yaw_motor_position = static_cast<float>(globals->yaw_motor->pos_rad()) * kRadToDeg;
+  // freemaster_data.gimbal_feedback.yaw_motor_position = static_cast<float>(globals->yaw_motor->pos_rad()) * kRadToDeg;
+  freemaster_data.gimbal_feedback.yaw_motor_position = rm::modules::Wrap(static_cast<float>(globals->yaw_motor->pos_rad()), -static_cast<f32>(M_PI), static_cast<f32>(M_PI)) * kRadToDeg;
   freemaster_data.gimbal_feedback.yaw_motor_rpm = static_cast<float>(globals->yaw_motor->rpm());
   freemaster_data.gimbal_feedback.yaw_motor_current = static_cast<float>(globals->yaw_motor->current());
   freemaster_data.gimbal_feedback.pitch_motor_position = globals->pitch_motor->pos() * kRadToDeg;
