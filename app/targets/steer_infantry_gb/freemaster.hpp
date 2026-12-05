@@ -12,18 +12,18 @@
  */
 struct FreemasterSMCData {
   // ---------- 可写参数 ----------
-  float C{};          ///< 滑模面系数
-  float K{};          ///< 线性趋近项系数
-  float J{};          ///< 输出尺度系数，沿用当前控制律中的 J
-  float epsilon{};    ///< 饱和切换项系数
-  float q{};          ///< TSMC 的分子，指数为 q / p
-  float p{};          ///< TSMC 指数的分母，必须大于 0
-  float error_eps{};  ///< 位置误差死区，单位 rad，必须大于 0
-  float u_max{};      ///< SMC 输出限幅，单位 N*m
-  float dt{};         ///< SMC 间隔时间，单位 s
-  float width{};      ///< SMC tanh 宽度
-  float z_integral{}; ///< ISMC z 积分值
-  float z_max{};      ///< ISMC z 积分饱和值
+  float C{};           ///< 滑模面系数
+  float K{};           ///< 线性趋近项系数
+  float J{};           ///< 输出尺度系数，沿用当前控制律中的 J
+  float epsilon{};     ///< 饱和切换项系数
+  float q{};           ///< TSMC 的分子，指数为 q / p
+  float p{};           ///< TSMC 指数的分母，必须大于 0
+  float error_eps{};   ///< 位置误差死区，单位 rad，必须大于 0
+  float u_max{};       ///< SMC 输出限幅，单位 N*m
+  float dt{};          ///< SMC 间隔时间，单位 s
+  float width{};       ///< SMC tanh 宽度
+  float z_integral{};  ///< ISMC z 积分值
+  float z_max{};       ///< ISMC z 积分饱和值
 
   // ---------- 只读状态 ----------
   float set{};             ///< SMC 位置目标，单位 rad
@@ -151,12 +151,12 @@ struct FreemasterData {
   } chassis_rx;                    ///< 底盘 CAN 通信器接收数据
 
   struct {
-    FreemasterPidData yaw_position;        ///< Yaw 外环（位置环）PID 数据
-    FreemasterPidData yaw_speed;           ///< Yaw 内环（速度环）PID 数据
-    FreemasterPidData pitch_position;      ///< Pitch 外环（位置环）PID 数据
-    FreemasterPidData pitch_speed;         ///< Pitch 内环（速度环）PID 数据
-    FreemasterSMCData yaw_smc;             ///< Yaw SMC 参数和运行数据
-    FreemasterSMCData pitch_smc;           ///< Pitch SMC 参数和运行数据
+    FreemasterPidData yaw_position;    ///< Yaw 外环（位置环）PID 数据
+    FreemasterPidData yaw_speed;       ///< Yaw 内环（速度环）PID 数据
+    FreemasterPidData pitch_position;  ///< Pitch 外环（位置环）PID 数据
+    FreemasterPidData pitch_speed;     ///< Pitch 内环（速度环）PID 数据
+    FreemasterSMCData yaw_smc;         ///< Yaw SMC 参数和运行数据
+    FreemasterSMCData pitch_smc;       ///< Pitch SMC 参数和运行数据
     float yaw_wave_freq{};
     float yaw_wave_amp{};
     float pitch_wave_freq{};

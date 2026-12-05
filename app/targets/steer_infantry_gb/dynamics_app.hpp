@@ -85,8 +85,7 @@ int AppendFloat(char *buffer, size_t size, f32 value) {
   }
   return std::snprintf(buffer, size, "%s%lu.%06lu", negative ? "-" : "", integer_part, fractional_part);
 }
-}  // namespace
-
+}  // namespace Dynamics
 
 void Gimbal::GimbalIdentifyUpdate() {
   // gimbal->ApplyIdentifyGimbalPID();

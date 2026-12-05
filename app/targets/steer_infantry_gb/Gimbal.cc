@@ -295,9 +295,8 @@ void Gimbal::GimbalIdentifyTargetUpdate() {
 void Gimbal::GimbalIdentifyMoveUpdate() {
   globals->gimbal_controller.SetTarget(gimbal->gimbal_yaw_target_, gimbal->gimbal_pitch_target_);
   // globals->gimbal_controller.Update(gimbal->identify_yaw_position_, 0.0f, gimbal->identify_pitch_position_, 0.0f);
-  globals->gimbal_controller.Update(
-    gimbal->identify_yaw_position_, gimbal->identify_yaw_speed_,
-    gimbal->identify_pitch_position_, gimbal->identify_pitch_speed_, Ts);
+  globals->gimbal_controller.Update(gimbal->identify_yaw_position_, gimbal->identify_yaw_speed_,
+                                    gimbal->identify_pitch_position_, gimbal->identify_pitch_speed_, Ts);
 
   // gimbal->yaw_current_ =
   //     rm::modules::Clamp(globals->gimbal_controller.output().yaw, -kGm6020VoltageCmdLimit, kGm6020VoltageCmdLimit);
@@ -610,16 +609,13 @@ void Gimbal::GimbalMoveUpdate() {
 
   globals->gimbal_controller.SetTarget(yaw_target_for_controller, pitch_target_for_controller);
 
-  // Eigen::Vector3f g_imu(globals->cali_ahrs.accel().x(), globals->cali_ahrs.accel().y(), globals->cali_ahrs.accel().z());
-  // Eigen::Vector2f tau_ff = g_gimbal_dynamics.ComputeFf(q1, q2, dq1, dq2, ddq1_ref, ddq2_ref, g_imu);
+  // Eigen::Vector3f g_imu(globals->cali_ahrs.accel().x(), globals->cali_ahrs.accel().y(),
+  // globals->cali_ahrs.accel().z()); Eigen::Vector2f tau_ff = g_gimbal_dynamics.ComputeFf(q1, q2, dq1, dq2, ddq1_ref,
+  // ddq2_ref, g_imu);
 
   const f32 q2_model = PitchRawToIdentifyModel(globals->pitch_motor->pos());
   const Eigen::Vector3f g_stationary(0.0f, 0.0f, -9.81f);
-  const Eigen::Vector2f ff = g_gimbal_dynamics.ComputeFf(
-      0.0f, q2_model,
-      0.0f, 0.0f,
-      0.0f, 0.0f,
-      g_stationary);
+  const Eigen::Vector2f ff = g_gimbal_dynamics.ComputeFf(0.0f, q2_model, 0.0f, 0.0f, 0.0f, 0.0f, g_stationary);
 
   const f32 yaw_ff_cmd = ff.x();
   const f32 pitch_ff_nm = ff.y();
@@ -631,7 +627,8 @@ void Gimbal::GimbalMoveUpdate() {
   // 无 imu 更新
   globals->gimbal_controller.Update(globals->yaw_motor->pos_rad(), globals->cali_ahrs.speed().z(),
                                     globals->pitch_motor->pos(), globals->cali_ahrs.speed().y(), Ts);
-  // globals->gimbal_controller.Update(globals->yaw_motor->pos_rad(), static_cast<f32>(globals->yaw_motor->rpm()) * kRpmToRadPerSec,
+  // globals->gimbal_controller.Update(globals->yaw_motor->pos_rad(), static_cast<f32>(globals->yaw_motor->rpm()) *
+  // kRpmToRadPerSec,
   //                                   globals->pitch_motor->pos(), globals->pitch_motor->vel(), Ts);
 #else
   // imu 更新 imu 速度输入
@@ -705,8 +702,11 @@ void Gimbal::SetEncoderZero() {
   static bool pitch_zero_captured = false;
   const uint32_t now = HAL_GetTick();
 
-  if (!wait_first_delay) { wait_first_delay = now; return ;}
-  if (now - wait_first_delay < 1000) return ;
+  if (!wait_first_delay) {
+    wait_first_delay = now;
+    return;
+  }
+  if (now - wait_first_delay < 1000) return;
 
   if (!pitch_zero_captured && std::abs(globals->cali_ahrs.angle().y()) < 0.005f) {
     globals->pitch_motor->SendInstruction(rm::device::DmMotorInstructions::kSetZeroPosition);
