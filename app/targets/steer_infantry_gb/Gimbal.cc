@@ -8,91 +8,15 @@
 // f32 a, b, c, d;
 
 // DEBUG
-#define DEBUG_DISABLE_SHOOT
+// #define DEBUG_DISABLE_SHOOT
 // #define DEBUG_ENCODER_MODE
 
-namespace {
-constexpr size_t kIdentifyHarmonicCount = 5;
-constexpr f32 kIdentifyBaseFreqHz = 0.1f;
-constexpr f32 kEncoderTicksPerRev = 8192.0f;
-constexpr f32 kRpmToRadPerSec = static_cast<f32>(M_PI) * 2.0f / 60.0f;
-constexpr f32 kIdentifyPitchTopLimit = -0.65f;
-constexpr f32 kIdentifyPitchBottomLimit = 0.47f;
-constexpr f32 kIdentifyPitchCenter = (kIdentifyPitchTopLimit + kIdentifyPitchBottomLimit) * 0.5f;
-constexpr f32 kIdentifyYawAmp[kIdentifyHarmonicCount] = {3.5f, -2.0f, 1.2f, -0.8f, 0.5f};
-constexpr f32 kIdentifyPitchAmp[kIdentifyHarmonicCount] = {0.34f, -0.18f, 0.11f, -0.07f, 0.04f};
-constexpr f32 kGm6020VoltageCmdLimit = 29000.0f;
-constexpr f32 kGm6020BusVoltage = 24.0f;
-constexpr f32 kGm6020TorqueConstant = 0.741f;
-constexpr f32 kGm6020PhaseResistance = 1.8f;
-constexpr f32 kGm6020SpeedConstantRpmPerVolt = 13.33f;
-constexpr f32 kGm6020BackEmfConstant = 60.0f / (2.0f * static_cast<f32>(M_PI) * kGm6020SpeedConstantRpmPerVolt);
+namespace {  // 部分参数设置
 constexpr f32 kNormalFfMaxYawSpeed = 8.0f;
 constexpr f32 kNormalFfMaxPitchSpeed = 4.0f;
 constexpr f32 kNormalFfMaxYawAccel = 80.0f;
 constexpr f32 kNormalFfMaxPitchAccel = 40.0f;
-
-// 使用 gimbal-tool-suite 完整动力学模型（3D 重力补偿），参数来自 ident.ipynb 辨识结果
-Gimbal2DofDynamics g_gimbal_dynamics;
-bool InitDynamicsTheta() {
-  Eigen::Matrix<float, 9, 1> theta;
-  // theta << 0.11603785, 0.13510521, 0.06316841, 0.08590306, 0.0388916, 0.01889259, 0.56985536, 0.33167135, 0.03996353;
-  theta << 0.09620771, 0.11707119, 0.02805062, 0.08789423, 0.06420575, -0.05897512, 0.73572122, 0.12971786, 0.07808409;
-  g_gimbal_dynamics.SetTheta(theta);
-  return true;
 }
-const bool g_dynamics_initialized = InitDynamicsTheta();
-
-struct IdentifyTrajectoryPoint {
-  f32 q;
-  f32 dq;
-  f32 ddq;
-};
-
-IdentifyTrajectoryPoint EvaluateIdentifyTrajectory(f32 center, const f32 (&amplitudes)[kIdentifyHarmonicCount], f32 t) {
-  IdentifyTrajectoryPoint point{center, 0.0f, 0.0f};
-  const f32 wf = 2.0f * static_cast<f32>(M_PI) * kIdentifyBaseFreqHz;
-  for (size_t i = 0; i < kIdentifyHarmonicCount; ++i) {
-    const f32 k = static_cast<f32>(i + 1);
-    const f32 kwf = k * wf;
-    const f32 phase = kwf * t;
-    point.q += amplitudes[i] * std::sin(phase);
-    point.dq += amplitudes[i] * kwf * std::cos(phase);
-    point.ddq -= amplitudes[i] * kwf * kwf * std::sin(phase);
-  }
-  return point;
-}
-
-f32 PitchRawToIdentifyModel(f32 raw_pitch) { return raw_pitch - kIdentifyPitchCenter; }
-
-f32 YawVoltageCmdToTorque(f32 voltage_cmd, f32 speed_rad_per_sec) {
-  const f32 voltage = voltage_cmd / kGm6020VoltageCmdLimit * kGm6020BusVoltage;
-  return kGm6020TorqueConstant / kGm6020PhaseResistance * (voltage - kGm6020BackEmfConstant * speed_rad_per_sec);
-}
-
-f32 YawTorqueToVoltageCmd(f32 torque_nm, f32 speed_rad_per_sec) {
-  const f32 voltage =
-      torque_nm * kGm6020PhaseResistance / kGm6020TorqueConstant + kGm6020BackEmfConstant * speed_rad_per_sec;
-  return rm::modules::Clamp(voltage / kGm6020BusVoltage * kGm6020VoltageCmdLimit, -kGm6020VoltageCmdLimit,
-                            kGm6020VoltageCmdLimit);
-}
-
-int AppendFloat(char *buffer, size_t size, f32 value) {
-  if (size == 0) {
-    return 0;
-  }
-  const bool negative = value < 0.0f;
-  f32 abs_value = negative ? -value : value;
-  unsigned long integer_part = static_cast<unsigned long>(abs_value);
-  unsigned long fractional_part =
-      static_cast<unsigned long>((abs_value - static_cast<f32>(integer_part)) * 1000000.0f + 0.5f);
-  if (fractional_part >= 1000000UL) {
-    ++integer_part;
-    fractional_part -= 1000000UL;
-  }
-  return std::snprintf(buffer, size, "%s%lu.%06lu", negative ? "-" : "", integer_part, fractional_part);
-}
-}  // namespace
 
 void Gimbal::GimbalInit() {
 #ifndef DEBUG_ENCODER_MODE
@@ -107,17 +31,23 @@ void Gimbal::GimbalInit() {
   gimbal->last_pitch_target_ = gimbal->gimbal_pitch_target_;
   gimbal->last_yaw_speed_ref_ = 0.0f;
   gimbal->last_pitch_speed_ref_ = 0.0f;
-  gimbal->ff_verify_time_s_ = 0.0f;
-  gimbal->identify_time_s_ = 0.0f;
-  gimbal->identify_yaw_position_ = 0.0f;
-  gimbal->identify_yaw_speed_ = 0.0f;
-  gimbal->identify_pitch_position_ = globals->pitch_motor->pos();
-  gimbal->identify_pitch_speed_ = globals->pitch_motor->vel();
-  gimbal->identify_yaw_center_ = 0.0f;
-  gimbal->identify_pitch_center_ = kIdentifyPitchCenter;
-  gimbal->identify_yaw_encoder_counter_.Reset(0, globals->yaw_motor->encoder());
+  // gimbal->ff_verify_time_s_ = 0.0f;
+  // gimbal->identify_time_s_ = 0.0f;
+  // gimbal->identify_yaw_position_ = 0.0f;
+  // gimbal->identify_yaw_speed_ = 0.0f;
+  // gimbal->identify_pitch_position_ = globals->pitch_motor->pos();
+  // gimbal->identify_pitch_speed_ = globals->pitch_motor->vel();
+  // gimbal->identify_yaw_center_ = 0.0f;
+  // gimbal->identify_pitch_center_ = kIdentifyPitchCenter;
+  // gimbal->identify_yaw_encoder_counter_.Reset(0, globals->yaw_motor->encoder());
   gimbal->pitch_sampler_.Start();
   globals->dail_encoder_counter.Reset(0, globals->dial_motor->encoder());
+
+  // 辨识参数传入
+  Eigen::Matrix<float, 9, 1> theta;
+  theta << 0.09620771, 0.11707119, 0.02805062, 0.08789423, 0.06420575, -0.05897512, 0.73572122, 0.12971786, 0.07808409;
+  gimbal->identifier_.InitIdentifier(theta, 0.47f, -0.65f);   // 设置 pitch 限位
+  gimbal->identifier_.SetIdentifyCenter(0, 0);
 }
 
 void Gimbal::GimbalTask() {
@@ -263,78 +193,6 @@ void Gimbal::ApplyNormalGimbalPID() {
 //     SetKp(45).SetKi(0).SetKd(65).SetMaxOut(10).SetMaxIout(0);
 // }
 
-void Gimbal::GimbalIdentifyUpdate() {
-  // gimbal->ApplyIdentifyGimbalPID();
-  // globals->gimbal_controller.EnableSpeedPid(false);  // 设置为纯位置pid模式
-  // gimbal->identify_yaw_encoder_counter_.Update(globals->yaw_motor->encoder());
-  // gimbal->identify_yaw_position_ = static_cast<f32>(gimbal->identify_yaw_encoder_counter_.linear_ticks()) /
-  //                                  kEncoderTicksPerRev * 2.0f * static_cast<f32>(M_PI);
-  // gimbal->identify_yaw_speed_ = static_cast<f32>(globals->yaw_motor->rpm()) * kRpmToRadPerSec;
-  // gimbal->identify_pitch_position_ = globals->pitch_motor->pos();
-  // gimbal->identify_pitch_speed_ = globals->pitch_motor->vel();
-
-  gimbal->identify_yaw_position_ = globals->yaw_motor->pos_rad();
-  gimbal->identify_yaw_speed_ = static_cast<f32>(globals->yaw_motor->rpm()) * kRpmToRadPerSec;
-  gimbal->identify_pitch_position_ = globals->pitch_motor->pos();
-  gimbal->identify_pitch_speed_ = globals->pitch_motor->vel();
-
-  gimbal->GimbalIdentifyTargetUpdate();
-  gimbal->GimbalIdentifyMoveUpdate();
-}
-
-void Gimbal::GimbalIdentifyTargetUpdate() {
-  const auto yaw = EvaluateIdentifyTrajectory(gimbal->identify_yaw_center_, kIdentifyYawAmp, gimbal->identify_time_s_);
-  const auto pitch =
-      EvaluateIdentifyTrajectory(gimbal->identify_pitch_center_, kIdentifyPitchAmp, gimbal->identify_time_s_);
-
-  gimbal->gimbal_yaw_target_ = yaw.q;
-  gimbal->gimbal_pitch_target_ = rm::modules::Clamp(pitch.q, kIdentifyPitchTopLimit, kIdentifyPitchBottomLimit);
-  gimbal->identify_time_s_ += gimbal->Ts;
-}
-
-void Gimbal::GimbalIdentifyMoveUpdate() {
-  globals->gimbal_controller.SetTarget(gimbal->gimbal_yaw_target_, gimbal->gimbal_pitch_target_);
-  // globals->gimbal_controller.Update(gimbal->identify_yaw_position_, 0.0f, gimbal->identify_pitch_position_, 0.0f);
-  globals->gimbal_controller.Update(gimbal->identify_yaw_position_, gimbal->identify_yaw_speed_,
-                                    gimbal->identify_pitch_position_, gimbal->identify_pitch_speed_, Ts);
-
-  // gimbal->yaw_current_ =
-  //     rm::modules::Clamp(globals->gimbal_controller.output().yaw, -kGm6020VoltageCmdLimit, kGm6020VoltageCmdLimit);
-  // gimbal->yaw_torque_ = YawVoltageCmdToTorque(gimbal->yaw_current_, gimbal->identify_yaw_speed_);
-  gimbal->yaw_torque_ = globals->gimbal_controller.output().yaw;
-  gimbal->yaw_current_ = std::clamp(
-      YawTorqueToVoltageCmd(gimbal->yaw_torque_, static_cast<f32>(globals->yaw_motor->rpm()) * kRpmToRadPerSec),
-      -kGm6020VoltageCmdLimit, kGm6020VoltageCmdLimit);
-  gimbal->pitch_torque_ = rm::modules::Clamp(globals->gimbal_controller.output().pitch, -10.0f, 10.0f);
-}
-
-void Gimbal::GimbalFfVerifyUpdate() {
-  globals->gimbal_controller.Enable(false);
-  // globals->gimbal_controller.EnableSpeedPid(false);
-  gimbal->identify_yaw_encoder_counter_.Update(globals->yaw_motor->encoder());
-  gimbal->identify_yaw_position_ = static_cast<f32>(gimbal->identify_yaw_encoder_counter_.linear_ticks()) /
-                                   kEncoderTicksPerRev * 2.0f * static_cast<f32>(M_PI);
-  gimbal->identify_yaw_speed_ = static_cast<f32>(globals->yaw_motor->rpm()) * kRpmToRadPerSec;
-  gimbal->identify_pitch_position_ = globals->pitch_motor->pos();
-  gimbal->identify_pitch_speed_ = globals->pitch_motor->vel();
-
-  const auto yaw = EvaluateIdentifyTrajectory(0.0f, kIdentifyYawAmp, gimbal->ff_verify_time_s_);
-  const auto pitch = EvaluateIdentifyTrajectory(0.0f, kIdentifyPitchAmp, gimbal->ff_verify_time_s_);
-  gimbal->gimbal_yaw_target_ = yaw.q;
-  gimbal->gimbal_pitch_target_ =
-      rm::modules::Clamp(pitch.q + kIdentifyPitchCenter, kIdentifyPitchTopLimit, kIdentifyPitchBottomLimit);
-
-  // 重力补偿验证：dq/ddq 置零，只用实际 pitch 位置计算重力项
-  const Eigen::Vector3f g_stationary(0.0f, 0.0f, -9.81f);
-  const auto ff =
-      g_gimbal_dynamics.ComputeFfDecomposed(yaw.q, pitch.q, yaw.dq, pitch.dq, yaw.ddq, pitch.ddq, g_stationary);
-
-  gimbal->yaw_torque_ = ff.yaw;
-  gimbal->yaw_current_ = YawTorqueToVoltageCmd(gimbal->yaw_torque_, gimbal->identify_yaw_speed_);
-  gimbal->pitch_torque_ = rm::modules::Clamp(ff.pitch, -10.0f, 10.0f);
-  gimbal->ff_verify_time_s_ += gimbal->Ts;
-}
-
 void Gimbal::GimbalMatchUpdate() {
   if (globals->aimbot_communicator->aimbot_state() >> 0 & 0x01) {
     gimbal->GimbalMove_ = kGbAimbot;
@@ -381,7 +239,8 @@ void Gimbal::GimbalEnableUpdate() {
   } else if (gimbal->GimbalMove_ == kGbIdentify) {
     gimbal->GimbalIdentifyUpdate();
   } else if (gimbal->GimbalMove_ == kGbFfVerify) {
-    gimbal->GimbalFfVerifyUpdate();
+    // TODO
+    // gimbal->GimbalFfVerifyUpdate();
     // // 临时替换成简单的在线计算 2d重力补偿计算
     // gimbal->GimbalPitchGravityCalc();
   } else {
@@ -542,36 +401,6 @@ void Gimbal::ShootDisableUpdate() {
                                    globals->dial_motor->rpm());
 }
 
-void Gimbal::GimbalIdentifyDataSend() {
-  if (globals == nullptr || globals->ident_uart == nullptr || globals->StateMachine_ != kTest ||
-      gimbal->GimbalMove_ != kGbIdentify) {
-    return;
-  }
-
-  char tx_buf[128]{};
-  int len =
-      std::snprintf(tx_buf, sizeof(tx_buf), "%lu,", static_cast<unsigned long>(gimbal->identify_time_s_ * 1000.0f));
-  len += AppendFloat(tx_buf + len, sizeof(tx_buf) - len, gimbal->yaw_torque_);
-  len += std::snprintf(tx_buf + len, sizeof(tx_buf) - len, ",");
-  len += AppendFloat(tx_buf + len, sizeof(tx_buf) - len, gimbal->identify_yaw_position_);
-  len += std::snprintf(tx_buf + len, sizeof(tx_buf) - len, ",");
-  len += AppendFloat(tx_buf + len, sizeof(tx_buf) - len, gimbal->identify_yaw_speed_);
-  len += std::snprintf(tx_buf + len, sizeof(tx_buf) - len, ",");
-  len += AppendFloat(tx_buf + len, sizeof(tx_buf) - len, gimbal->pitch_torque_);
-  len += std::snprintf(tx_buf + len, sizeof(tx_buf) - len, ",");
-  len += AppendFloat(tx_buf + len, sizeof(tx_buf) - len, PitchRawToIdentifyModel(gimbal->identify_pitch_position_));
-  len += std::snprintf(tx_buf + len, sizeof(tx_buf) - len, ",");
-  len += AppendFloat(tx_buf + len, sizeof(tx_buf) - len, gimbal->identify_pitch_speed_);
-  len += std::snprintf(tx_buf + len, sizeof(tx_buf) - len, "\r\n");
-  if (len <= 0) {
-    return;
-  }
-  if (static_cast<size_t>(len) >= sizeof(tx_buf)) {
-    len = sizeof(tx_buf) - 1;
-  }
-  globals->ident_uart->Write(reinterpret_cast<const u8 *>(tx_buf), static_cast<usize>(len), 500);
-}
-
 void Gimbal::SetMotorCurrent() {
   globals->yaw_motor->SetCurrent(static_cast<i16>(gimbal->yaw_current_));
 
@@ -586,19 +415,41 @@ void Gimbal::SetMotorCurrent() {
 #endif
 }
 
+void Gimbal::GimbalIdentifyUpdate() {
+  identifier_.UpdateIdentify(
+    globals->yaw_motor->pos_rad(),
+    static_cast<f32>(globals->yaw_motor->rpm()) * Motor::kRpmToRadPerSec,
+    globals->pitch_motor->pos(),
+    globals->pitch_motor->vel());
+
+  globals->gimbal_controller.SetTarget(identifier_.target().yaw, identifier_.target().pitch);
+  globals->gimbal_controller.Update(
+    globals->yaw_motor->pos_rad(),
+    static_cast<f32>(globals->yaw_motor->rpm()) * Motor::kRpmToRadPerSec,
+    globals->pitch_motor->pos(),
+    globals->pitch_motor->vel(), Ts);
+
+  gimbal->yaw_torque_ = globals->gimbal_controller.output().yaw;
+  gimbal->yaw_current_ = std::clamp(
+      Motor::GM6020::TorqueToVoltageCmd(gimbal->yaw_torque_, static_cast<f32>(globals->yaw_motor->rpm()) * Motor::kRpmToRadPerSec),
+      -Motor::GM6020::kVoltageCmdLimit, Motor::GM6020::kVoltageCmdLimit);
+  gimbal->pitch_torque_ = globals->gimbal_controller.output().pitch;
+}
+
 void Gimbal::GimbalMoveUpdate() {
-  gimbal->yaw_speed_ff = gimbal->Kf * yaw_speed_ref;
+  // gimbal->yaw_speed_ff = gimbal->Kf * yaw_speed_ref;
   gimbal->last_yaw_target = gimbal->gimbal_yaw_target_;
   gimbal->last_pitch_target_ = gimbal->gimbal_pitch_target_;
   gimbal->last_yaw_speed_ref_ = yaw_speed_ref;
   gimbal->last_pitch_speed_ref_ = pitch_speed_ref;
-  gimbal->identify_yaw_encoder_counter_.Update(globals->yaw_motor->encoder());
-  const auto yaw_position_ = static_cast<f32>(gimbal->identify_yaw_encoder_counter_.linear_ticks()) /
-                             kEncoderTicksPerRev * 2.0f * static_cast<f32>(M_PI);
+  // gimbal->identify_yaw_encoder_counter_.Update(globals->yaw_motor->encoder());
+  // const auto yaw_position_ = static_cast<f32>(gimbal->identify_yaw_encoder_counter_.linear_ticks()) /
+  //                            kEncoderTicksPerRev * 2.0f * static_cast<f32>(M_PI);
 
   f32 yaw_target_for_controller = gimbal->gimbal_yaw_target_;
   f32 pitch_target_for_controller = gimbal->gimbal_pitch_target_;
 
+  // TODO
   // 生成波形叠加测试
   if (gimbal->GimbalMove_ == kGbAimbot) {
     // yaw_target_for_controller = rm::modules::Wrap(yaw_target_for_controller + globals->yaw_wave.GetValue(),
@@ -613,9 +464,11 @@ void Gimbal::GimbalMoveUpdate() {
   // globals->cali_ahrs.accel().z()); Eigen::Vector2f tau_ff = g_gimbal_dynamics.ComputeFf(q1, q2, dq1, dq2, ddq1_ref,
   // ddq2_ref, g_imu);
 
-  const f32 q2_model = PitchRawToIdentifyModel(globals->pitch_motor->pos());
+  // 前馈计算
+  const f32 q1 = globals->yaw_motor->pos_rad();
+  const f32 q2 = identifier_.PitchRawToIdentifyModel(globals->pitch_motor->pos());
   const Eigen::Vector3f g_stationary(0.0f, 0.0f, -9.81f);
-  const Eigen::Vector2f ff = g_gimbal_dynamics.ComputeFf(0.0f, q2_model, 0.0f, 0.0f, 0.0f, 0.0f, g_stationary);
+  const Eigen::Vector2f ff = identifier_.ComputeFf(q1, q2, 0.0f, 0.0f, 0.0f, 0.0f, g_stationary);
 
   const f32 yaw_ff_cmd = ff.x();
   const f32 pitch_ff_nm = ff.y();
@@ -625,16 +478,25 @@ void Gimbal::GimbalMoveUpdate() {
 
 #ifdef DEBUG_ENCODER_MODE
   // 无 imu 更新
-  globals->gimbal_controller.Update(globals->yaw_motor->pos_rad(), globals->cali_ahrs.speed().z(),
-                                    globals->pitch_motor->pos(), globals->cali_ahrs.speed().y(), Ts);
-  // globals->gimbal_controller.Update(globals->yaw_motor->pos_rad(), static_cast<f32>(globals->yaw_motor->rpm()) *
-  // kRpmToRadPerSec,
-  //                                   globals->pitch_motor->pos(), globals->pitch_motor->vel(), Ts);
+  globals->gimbal_controller.Update(
+    globals->yaw_motor->pos_rad(),
+    globals->cali_ahrs.speed().z(),
+    globals->pitch_motor->pos(),
+    globals->cali_ahrs.speed().y(), Ts);
+  // globals->gimbal_controller.Update(
+  //   globals->yaw_motor->pos_rad(),
+  //   static_cast<f32>(globals->yaw_motor->rpm()) * kRpmToRadPerSec,
+  //   globals->pitch_motor->pos(),
+  //   globals->pitch_motor->vel(), Ts);
 #else
   // imu 更新 imu 速度输入
-  globals->gimbal_controller.UpdateWithImu(globals->cali_ahrs.angle().z(), globals->yaw_motor->pos_rad(),
-                                           globals->cali_ahrs.speed().z(), globals->cali_ahrs.angle().y(),
-                                           globals->pitch_motor->pos(), globals->cali_ahrs.speed().y(), Ts);
+  globals->gimbal_controller.UpdateWithImu(
+    globals->cali_ahrs.angle().z(),
+    globals->yaw_motor->pos_rad(),
+    globals->cali_ahrs.speed().z(),
+    globals->cali_ahrs.angle().y(),
+    globals->pitch_motor->pos(),
+    globals->cali_ahrs.speed().y(), Ts);
 #endif
 
   // // imu 更新 编码器速度输入
@@ -675,8 +537,8 @@ void Gimbal::GimbalMoveUpdate() {
   // yaw 力矩转电流输出
   gimbal->yaw_torque_ = globals->gimbal_controller.output().yaw;
   gimbal->yaw_current_ = std::clamp(
-      YawTorqueToVoltageCmd(gimbal->yaw_torque_, static_cast<f32>(globals->yaw_motor->rpm()) * kRpmToRadPerSec),
-      -kGm6020VoltageCmdLimit, kGm6020VoltageCmdLimit);
+      Motor::GM6020::TorqueToVoltageCmd(gimbal->yaw_torque_, static_cast<f32>(globals->yaw_motor->rpm()) * Motor::kRpmToRadPerSec),
+      -Motor::GM6020::kVoltageCmdLimit, Motor::GM6020::kVoltageCmdLimit);
   gimbal->pitch_torque_ = globals->gimbal_controller.output().pitch;
   // SetEncoderZero();
 }

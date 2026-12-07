@@ -4,6 +4,7 @@
 #include <librm.hpp>
 
 #include "main.hpp"
+#include "identifier.hpp"
 
 using namespace rm;
 
@@ -15,7 +16,7 @@ inline class Gimbal {
   f32 pitch_torque_ = 0.0f;  // pitch轴力矩数据
 
  private:
-  EncoderCounter identify_yaw_encoder_counter_;
+  // EncoderCounter identify_yaw_encoder_counter_;
 
   f32 gimbal_yaw_target_ = 0.0f;    // 云台上部yaw轴目标数据
   f32 gimbal_pitch_target_ = 0.0f;  // 云台pitch轴目标数据
@@ -23,24 +24,24 @@ inline class Gimbal {
   f32 ammo_speed_ = -6200.0f;  // 摩擦轮速度
 
   f32 Ts = 0.002f;
-  f32 Kf = 1.0f;
+  // f32 Kf = 1.0f;
 
   f32 yaw_torque_ = 0.0f;
   f32 yaw_current_ = 0.0f;
-  f32 yaw_speed_ff = 0.0f;
+  // f32 yaw_speed_ff = 0.0f;
   f32 last_yaw_target = 0.0f;
   f32 last_pitch_target_ = 0.0f;
   f32 last_yaw_speed_ref_ = 0.0f;
   f32 last_pitch_speed_ref_ = 0.0f;
 
-  f32 ff_verify_time_s_ = 0.0f;
-  f32 identify_time_s_ = 0.0f;
-  f32 identify_yaw_center_ = 0.0f;
-  f32 identify_pitch_center_ = 0.0f;
-  f32 identify_yaw_position_ = 0.0f;
-  f32 identify_yaw_speed_ = 0.0f;
-  f32 identify_pitch_position_ = 0.0f;
-  f32 identify_pitch_speed_ = 0.0f;
+  // f32 ff_verify_time_s_ = 0.0f;
+  // f32 identify_time_s_ = 0.0f;
+  // f32 identify_yaw_center_ = 0.0f;
+  // f32 identify_pitch_center_ = 0.0f;
+  // f32 identify_yaw_position_ = 0.0f;
+  // f32 identify_yaw_speed_ = 0.0f;
+  // f32 identify_pitch_position_ = 0.0f;
+  // f32 identify_pitch_speed_ = 0.0f;
 
   f32 yaw_speed_ref = 0.0f;
   f32 pitch_speed_ref = 0.0f;
@@ -78,12 +79,14 @@ inline class Gimbal {
   const f32 highest_pitch_angle_ = 0.4f;  // 云台pitch轴最高（弧度制）
   const f32 lowest_pitch_angle_ = -0.6f;  // 云台pitch轴最低（弧度制）
 
+  GimbalIdentifier identifier_{Ts};
+
  public:
   void GimbalInit();
 
   void GimbalTask();
 
-  void GimbalIdentifyDataSend();
+  // void GimbalIdentifyDataSend();
 
   float GetFireDelayAvg() const { return fd_count_ > 0 ? fd_sum_ms_ / static_cast<float>(fd_count_) : 0.0f; }
 
@@ -96,13 +99,14 @@ inline class Gimbal {
   [[nodiscard]] f32 yaw_feedforward_torque() const { return yaw_torque_; }
   [[nodiscard]] f32 yaw_command() const { return yaw_current_; }
   [[nodiscard]] f32 pitch_command() const { return pitch_torque_; }
+  [[nodiscard]] auto identifier() const { return identifier_; }
 
  private:
   void GimbalStateUpdate();
 
   void GimbalRCTargetUpdate();
 
-  void GimbalScanTargetUpdate();
+  // void GimbalScanTargetUpdate();
 
   void GimbalAimbotTargetUpdate();
 
@@ -116,11 +120,11 @@ inline class Gimbal {
 
   void GimbalIdentifyUpdate();
 
-  void GimbalIdentifyTargetUpdate();
+  // void GimbalIdentifyTargetUpdate();
 
-  void GimbalIdentifyMoveUpdate();
+  // void GimbalIdentifyMoveUpdate();
 
-  void GimbalFfVerifyUpdate();
+  // void GimbalFfVerifyUpdate();
 
   void GimbalMatchUpdate();
 

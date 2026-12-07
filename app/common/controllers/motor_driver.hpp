@@ -4,6 +4,37 @@
 #include <librm.hpp>
 #include <limits>
 
+namespace Motor {
+
+inline constexpr float kRpmToRadPerSec = static_cast<float>(M_PI) * 2.0f / 60.0f;
+inline constexpr float kRadToDeg = 180.0f / static_cast<float>(M_PI);
+inline constexpr float kDegToRad = static_cast<float>(M_PI) / 180.0f;
+
+namespace GM6020 {
+
+// GM6020 电机参数
+inline constexpr float kVoltageCmdLimit = 30000.0f;
+inline constexpr float kBusVoltage = 24.0f;
+inline constexpr float kTorqueConstant = 0.741f;
+inline constexpr float kPhaseResistance = 1.8f;
+inline constexpr float kSpeedConstantRpmPerVolt = 13.33f;
+inline constexpr float kBackEmfConstant = 60.0f / (2.0f * static_cast<float>(M_PI) * kSpeedConstantRpmPerVolt);
+
+inline float VoltageCmdToTorque(const float voltage_cmd, const float speed_rad_per_sec) {
+  const float voltage = voltage_cmd / kVoltageCmdLimit * kBusVoltage;
+  return kTorqueConstant / kPhaseResistance * (voltage - kBackEmfConstant * speed_rad_per_sec);
+}
+
+inline float TorqueToVoltageCmd(const float torque_nm, const float speed_rad_per_sec) {
+  const float voltage =
+      torque_nm * kPhaseResistance / kTorqueConstant + kBackEmfConstant * speed_rad_per_sec;
+  return rm::modules::Clamp(voltage / kBusVoltage * kVoltageCmdLimit, -kVoltageCmdLimit, kVoltageCmdLimit);
+}
+
+} // namespace Motor::GM6020
+
+} // namespace Motor
+
 enum class MotorMode {
   kPos,         // 单位置环
   kSpeed,       // 单速度环
@@ -87,7 +118,7 @@ class MotorDriver {
   } pid_{};
 
   struct {
-    float speed{}, position{};
+    float speed, position;
   } state_{};
 
   struct {
