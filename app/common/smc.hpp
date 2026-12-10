@@ -145,7 +145,7 @@ class SMC {
       s_ = z_integral + sigma;
       u1 = epsilon * std::tanh(s_ / width);
       // u = J * (target_ddot_ - u1 - u2);
-      u = J * (- u1 - u2);
+      u = J * (-u1 - u2);
     }
 
     // 统一限幅

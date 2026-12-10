@@ -128,15 +128,13 @@ void GlobalWarehouse::GimbalPIDInit() {
   // gimbal_controller.motor().pitch.pid().speed.SetKp(0.f).SetKi(0.0f).SetKd(0.0f).SetMaxOut(4.0f).SetMaxIout(0.0f);
 
   // Yaw PID 参数
-  gimbal_controller.motor().yaw.pid().position.
-    SetKp(20.0f).SetKi(0.0f).SetKd(3.0f).SetMaxOut(10000.0f).SetMaxIout(0.0f);
-  gimbal_controller.motor().yaw.pid().speed.
-    SetKp(0.4f).SetKi(0.0f).SetKd(0.2f).SetMaxOut(10.0f).SetMaxIout(0.0f);
+  gimbal_controller.motor().yaw.pid().position.SetKp(20.0f).SetKi(0.0f).SetKd(3.0f).SetMaxOut(10000.0f).SetMaxIout(
+      0.0f);
+  gimbal_controller.motor().yaw.pid().speed.SetKp(0.4f).SetKi(0.0f).SetKd(0.2f).SetMaxOut(10.0f).SetMaxIout(0.0f);
   // pitch PID 参数
-  gimbal_controller.motor().pitch.pid().position.
-    SetKp(18.0f).SetKi(0.0f).SetKd(2.0f).SetMaxOut(10000.0f).SetMaxIout(0.0f);
-  gimbal_controller.motor().pitch.pid().speed.
-    SetKp(0.4f).SetKi(0.0f).SetKd(0.15f).SetMaxOut(10.0f).SetMaxIout(0.0f);
+  gimbal_controller.motor().pitch.pid().position.SetKp(18.0f).SetKi(0.0f).SetKd(2.0f).SetMaxOut(10000.0f).SetMaxIout(
+      0.0f);
+  gimbal_controller.motor().pitch.pid().speed.SetKp(0.4f).SetKi(0.0f).SetKd(0.15f).SetMaxOut(10.0f).SetMaxIout(0.0f);
 }
 
 void GlobalWarehouse::GimbalUpdate() {

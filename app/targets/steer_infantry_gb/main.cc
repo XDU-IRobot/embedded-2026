@@ -290,14 +290,14 @@ void GlobalWarehouse::RemoteInputUpdate() {
 void GlobalWarehouse::ChassisStateUpdate() {
   // 前后左右
   globals->chassis_move_x = rm::modules::Clamp(
-      globals->remote_input.right_x * 100.0f +
-      static_cast<f32>(globals->remote_input.key(rm::device::VT03::kD) -
-      globals->remote_input.key(rm::device::VT03::kA)) * 100.0f,
+      globals->remote_input.right_x * 100.0f + static_cast<f32>(globals->remote_input.key(rm::device::VT03::kD) -
+                                                                globals->remote_input.key(rm::device::VT03::kA)) *
+                                                   100.0f,
       -100.0f, 100.0f);
   globals->chassis_move_y = rm::modules::Clamp(
-      globals->remote_input.right_y * 100.0f +
-      static_cast<f32>(globals->remote_input.key(rm::device::VT03::kW) -
-      globals->remote_input.key(rm::device::VT03::kS)) * 100.0f,
+      globals->remote_input.right_y * 100.0f + static_cast<f32>(globals->remote_input.key(rm::device::VT03::kW) -
+                                                                globals->remote_input.key(rm::device::VT03::kS)) *
+                                                   100.0f,
       -100.0f, 100.0f);
   // 有无力
   if ((globals->StateMachine_ == kTest && gimbal->GimbalMove_ == kGbRemote) || globals->StateMachine_ == kMatch) {

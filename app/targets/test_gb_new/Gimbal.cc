@@ -40,7 +40,7 @@ void Gimbal::GimbalInit() {
   // 辨识参数传入
   Eigen::Matrix<float, 9, 1> theta;
   theta << 0.09620771, 0.11707119, 0.02805062, 0.08789423, 0.06420575, -0.05897512, 0.73572122, 0.12971786, 0.07808409;
-  gimbal->identifier_.InitIdentifier(theta, -33 * Motor::kDegToRad, 35 * Motor::kDegToRad);   // 设置 pitch 限位
+  gimbal->identifier_.InitIdentifier(theta, -33 * Motor::kDegToRad, 35 * Motor::kDegToRad);  // 设置 pitch 限位
   gimbal->identifier_.SetIdentifyCenter(0, 0);
 }
 
@@ -123,10 +123,9 @@ void Gimbal::ApplyNormalGimbalPID() {
 }
 
 void Gimbal::ApplyIdentifyGimbalPID() {
-  globals->gimbal_controller.motor().yaw.pid().position.
-    SetKp(75000).SetKi(0).SetKd(10000).SetMaxOut(30000).SetMaxIout(0);
-  globals->gimbal_controller.motor().pitch.pid().position.
-    SetKp(45).SetKi(0).SetKd(65).SetMaxOut(10).SetMaxIout(0);
+  globals->gimbal_controller.motor().yaw.pid().position.SetKp(75000).SetKi(0).SetKd(10000).SetMaxOut(30000).SetMaxIout(
+      0);
+  globals->gimbal_controller.motor().pitch.pid().position.SetKp(45).SetKi(0).SetKd(65).SetMaxOut(10).SetMaxIout(0);
 }
 
 void Gimbal::GimbalMatchUpdate() {
@@ -224,18 +223,12 @@ void Gimbal::GimbalFfVerifyUpdate() {
 }
 
 void Gimbal::GimbalIdentifyUpdate() {
-  identifier_.UpdateIdentify(
-    globals->yaw_motor->pos(),
-    globals->yaw_motor->vel(),
-    globals->pitch_motor->pos(),
-    globals->pitch_motor->vel());
+  identifier_.UpdateIdentify(globals->yaw_motor->pos(), globals->yaw_motor->vel(), globals->pitch_motor->pos(),
+                             globals->pitch_motor->vel());
 
   globals->gimbal_controller.SetTarget(identifier_.target().yaw, identifier_.target().pitch);
-  globals->gimbal_controller.Update(
-    globals->yaw_motor->pos(),
-    globals->yaw_motor->vel(),
-    globals->pitch_motor->pos(),
-    globals->pitch_motor->vel(), Ts);
+  globals->gimbal_controller.Update(globals->yaw_motor->pos(), globals->yaw_motor->vel(), globals->pitch_motor->pos(),
+                                    globals->pitch_motor->vel(), Ts);
 
   gimbal->yaw_torque_ = globals->gimbal_controller.output().yaw;
   gimbal->pitch_torque_ = globals->gimbal_controller.output().pitch;
@@ -276,11 +269,8 @@ void Gimbal::GimbalMoveUpdate() {
 
 #ifdef DEBUG_ENCODER_MODE
   // 无 imu 更新
-  globals->gimbal_controller.Update(
-    globals->yaw_motor->pos(),
-    globals->cali_ahrs.speed().z(),
-    globals->pitch_motor->pos(),
-    globals->cali_ahrs.speed().y(), Ts);
+  globals->gimbal_controller.Update(globals->yaw_motor->pos(), globals->cali_ahrs.speed().z(),
+                                    globals->pitch_motor->pos(), globals->cali_ahrs.speed().y(), Ts);
   // globals->gimbal_controller.Update(
   //   globals->yaw_motor->pos(),
   //   static_cast<f32>(globals->yaw_motor->rpm()) * kRpmToRadPerSec,
@@ -288,13 +278,9 @@ void Gimbal::GimbalMoveUpdate() {
   //   globals->pitch_motor->vel(), Ts);
 #else
   // imu 更新 imu 速度输入
-  globals->gimbal_controller.UpdateWithImu(
-    globals->cali_ahrs.angle().z(),
-    globals->yaw_motor->pos(),
-    globals->cali_ahrs.speed().z(),
-    globals->cali_ahrs.angle().y(),
-    globals->pitch_motor->pos(),
-    globals->cali_ahrs.speed().y(), Ts);
+  globals->gimbal_controller.UpdateWithImu(globals->cali_ahrs.angle().z(), globals->yaw_motor->pos(),
+                                           globals->cali_ahrs.speed().z(), globals->cali_ahrs.angle().y(),
+                                           globals->pitch_motor->pos(), globals->cali_ahrs.speed().y(), Ts);
 #endif
 
   // // imu 更新 imu 速度输入

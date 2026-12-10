@@ -18,9 +18,7 @@ class GimbalIdentifier {
 
   // 初始化动力学参数
   // 此处参数值由测试后计算得出
-  void InitIdentifier(const Eigen::Matrix<float, 9, 1> &theta,
-                      const f32 pitch_min_limit,
-                      const f32 pitch_max_limit) {
+  void InitIdentifier(const Eigen::Matrix<float, 9, 1> &theta, const f32 pitch_min_limit, const f32 pitch_max_limit) {
     dynamics_.SetTheta(theta);
 
     pitch_min_limit_ = pitch_min_limit;
@@ -45,7 +43,8 @@ class GimbalIdentifier {
   template <rm::usize RxBufSize>
   void IdentifyDataSend(rm::hal::Serial<RxBufSize> *ident_uart) {
     char tx_buf[128]{};
-    int len = std::snprintf(tx_buf, sizeof(tx_buf), "%lu,", static_cast<unsigned long>(identify_timestamp_s_ * 1000.0f));
+    int len =
+        std::snprintf(tx_buf, sizeof(tx_buf), "%lu,", static_cast<unsigned long>(identify_timestamp_s_ * 1000.0f));
     len += AppendFloat(tx_buf + len, sizeof(tx_buf) - len, state_.yaw_torque);
     len += std::snprintf(tx_buf + len, sizeof(tx_buf) - len, ",");
     len += AppendFloat(tx_buf + len, sizeof(tx_buf) - len, state_.yaw_position);
@@ -74,7 +73,7 @@ class GimbalIdentifier {
 
   f32 PitchRawToIdentifyModel(const f32 raw_pitch) const { return raw_pitch - pitch_center_; }
 
-  auto ComputeFf(float q1, float q2, float dq1, float dq2, float ddq1, float ddq2, const Eigen::Vector3f& g) const {
+  auto ComputeFf(float q1, float q2, float dq1, float dq2, float ddq1, float ddq2, const Eigen::Vector3f &g) const {
     return dynamics_.ComputeFf(q1, q2, dq1, dq2, ddq1, ddq2, g);
   }
 
@@ -93,8 +92,8 @@ class GimbalIdentifier {
   static constexpr f32 kIdentifyPitchAmp[kIdentifyHarmonicCount] = {0.34f, -0.18f, 0.11f, -0.07f, 0.04f};
 
   // ================= 内部状态变量 =================
-  f32 ts_;   // 采样周期
-  f32 identify_timestamp_s_{0.f};    // 时间戳
+  f32 ts_;                         // 采样周期
+  f32 identify_timestamp_s_{0.f};  // 时间戳
   f32 verify_timestamp_s_{0.f};
 
   f32 yaw_identify_center_{0.f};
@@ -154,10 +153,8 @@ class GimbalIdentifier {
   }
 
   void IdentifyTargetUpdate() {
-    const auto yaw =
-      EvaluateIdentifyTrajectory(yaw_identify_center_, kIdentifyYawAmp, identify_timestamp_s_);
-    const auto pitch =
-      EvaluateIdentifyTrajectory(pitch_identify_center_, kIdentifyPitchAmp, identify_timestamp_s_);
+    const auto yaw = EvaluateIdentifyTrajectory(yaw_identify_center_, kIdentifyYawAmp, identify_timestamp_s_);
+    const auto pitch = EvaluateIdentifyTrajectory(pitch_identify_center_, kIdentifyPitchAmp, identify_timestamp_s_);
 
     target_.yaw = yaw.q;
     target_.pitch = rm::modules::Clamp(pitch.q, pitch_min_limit_, pitch_max_limit_);

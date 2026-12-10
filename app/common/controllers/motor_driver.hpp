@@ -26,14 +26,13 @@ inline float VoltageCmdToTorque(const float voltage_cmd, const float speed_rad_p
 }
 
 inline float TorqueToVoltageCmd(const float torque_nm, const float speed_rad_per_sec) {
-  const float voltage =
-      torque_nm * kPhaseResistance / kTorqueConstant + kBackEmfConstant * speed_rad_per_sec;
+  const float voltage = torque_nm * kPhaseResistance / kTorqueConstant + kBackEmfConstant * speed_rad_per_sec;
   return rm::modules::Clamp(voltage / kBusVoltage * kVoltageCmdLimit, -kVoltageCmdLimit, kVoltageCmdLimit);
 }
 
-} // namespace Motor::GM6020
+}  // namespace GM6020
 
-} // namespace Motor
+}  // namespace Motor
 
 enum class MotorMode {
   kPos,         // 单位置环
@@ -175,4 +174,3 @@ yaw_motor.UpdateWithImu(yaw_imu_position, yaw_enc_position, yaw_speed, dt);
 yaw_motor.SetFeedforward(speed_feedforward, output_feedforward);
 yaw_torque = yaw_motor.output().yaw;
 **/
-

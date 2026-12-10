@@ -16,7 +16,7 @@ constexpr f32 kNormalFfMaxYawSpeed = 8.0f;
 constexpr f32 kNormalFfMaxPitchSpeed = 4.0f;
 constexpr f32 kNormalFfMaxYawAccel = 80.0f;
 constexpr f32 kNormalFfMaxPitchAccel = 40.0f;
-}
+}  // namespace
 
 void Gimbal::GimbalInit() {
 #ifndef DEBUG_ENCODER_MODE
@@ -46,7 +46,7 @@ void Gimbal::GimbalInit() {
   // 辨识参数传入
   Eigen::Matrix<float, 9, 1> theta;
   theta << 0.09620771, 0.11707119, 0.02805062, 0.08789423, 0.06420575, -0.05897512, 0.73572122, 0.12971786, 0.07808409;
-  gimbal->identifier_.InitIdentifier(theta, -0.65f, 0.47f);   // 设置 pitch 限位
+  gimbal->identifier_.InitIdentifier(theta, -0.65f, 0.47f);  // 设置 pitch 限位
   gimbal->identifier_.SetIdentifyCenter(0, 0);
 }
 
@@ -416,23 +416,20 @@ void Gimbal::SetMotorCurrent() {
 }
 
 void Gimbal::GimbalIdentifyUpdate() {
-  identifier_.UpdateIdentify(
-    globals->yaw_motor->pos_rad(),
-    static_cast<f32>(globals->yaw_motor->rpm()) * Motor::kRpmToRadPerSec,
-    globals->pitch_motor->pos(),
-    globals->pitch_motor->vel());
+  identifier_.UpdateIdentify(globals->yaw_motor->pos_rad(),
+                             static_cast<f32>(globals->yaw_motor->rpm()) * Motor::kRpmToRadPerSec,
+                             globals->pitch_motor->pos(), globals->pitch_motor->vel());
 
   globals->gimbal_controller.SetTarget(identifier_.target().yaw, identifier_.target().pitch);
-  globals->gimbal_controller.Update(
-    globals->yaw_motor->pos_rad(),
-    static_cast<f32>(globals->yaw_motor->rpm()) * Motor::kRpmToRadPerSec,
-    globals->pitch_motor->pos(),
-    globals->pitch_motor->vel(), Ts);
+  globals->gimbal_controller.Update(globals->yaw_motor->pos_rad(),
+                                    static_cast<f32>(globals->yaw_motor->rpm()) * Motor::kRpmToRadPerSec,
+                                    globals->pitch_motor->pos(), globals->pitch_motor->vel(), Ts);
 
   gimbal->yaw_torque_ = globals->gimbal_controller.output().yaw;
-  gimbal->yaw_current_ = std::clamp(
-      Motor::GM6020::TorqueToVoltageCmd(gimbal->yaw_torque_, static_cast<f32>(globals->yaw_motor->rpm()) * Motor::kRpmToRadPerSec),
-      -Motor::GM6020::kVoltageCmdLimit, Motor::GM6020::kVoltageCmdLimit);
+  gimbal->yaw_current_ =
+      std::clamp(Motor::GM6020::TorqueToVoltageCmd(
+                     gimbal->yaw_torque_, static_cast<f32>(globals->yaw_motor->rpm()) * Motor::kRpmToRadPerSec),
+                 -Motor::GM6020::kVoltageCmdLimit, Motor::GM6020::kVoltageCmdLimit);
   gimbal->pitch_torque_ = globals->gimbal_controller.output().pitch;
 }
 
@@ -478,11 +475,8 @@ void Gimbal::GimbalMoveUpdate() {
 
 #ifdef DEBUG_ENCODER_MODE
   // 无 imu 更新
-  globals->gimbal_controller.Update(
-    globals->yaw_motor->pos_rad(),
-    globals->cali_ahrs.speed().z(),
-    globals->pitch_motor->pos(),
-    globals->cali_ahrs.speed().y(), Ts);
+  globals->gimbal_controller.Update(globals->yaw_motor->pos_rad(), globals->cali_ahrs.speed().z(),
+                                    globals->pitch_motor->pos(), globals->cali_ahrs.speed().y(), Ts);
   // globals->gimbal_controller.Update(
   //   globals->yaw_motor->pos_rad(),
   //   static_cast<f32>(globals->yaw_motor->rpm()) * kRpmToRadPerSec,
@@ -490,13 +484,9 @@ void Gimbal::GimbalMoveUpdate() {
   //   globals->pitch_motor->vel(), Ts);
 #else
   // imu 更新 imu 速度输入
-  globals->gimbal_controller.UpdateWithImu(
-    globals->cali_ahrs.angle().z(),
-    globals->yaw_motor->pos_rad(),
-    globals->cali_ahrs.speed().z(),
-    globals->cali_ahrs.angle().y(),
-    globals->pitch_motor->pos(),
-    globals->cali_ahrs.speed().y(), Ts);
+  globals->gimbal_controller.UpdateWithImu(globals->cali_ahrs.angle().z(), globals->yaw_motor->pos_rad(),
+                                           globals->cali_ahrs.speed().z(), globals->cali_ahrs.angle().y(),
+                                           globals->pitch_motor->pos(), globals->cali_ahrs.speed().y(), Ts);
 #endif
 
   // // imu 更新 编码器速度输入
@@ -536,9 +526,10 @@ void Gimbal::GimbalMoveUpdate() {
   // gimbal->yaw_current_ = gimbal->yaw_torque_;
   // yaw 力矩转电流输出
   gimbal->yaw_torque_ = globals->gimbal_controller.output().yaw;
-  gimbal->yaw_current_ = std::clamp(
-      Motor::GM6020::TorqueToVoltageCmd(gimbal->yaw_torque_, static_cast<f32>(globals->yaw_motor->rpm()) * Motor::kRpmToRadPerSec),
-      -Motor::GM6020::kVoltageCmdLimit, Motor::GM6020::kVoltageCmdLimit);
+  gimbal->yaw_current_ =
+      std::clamp(Motor::GM6020::TorqueToVoltageCmd(
+                     gimbal->yaw_torque_, static_cast<f32>(globals->yaw_motor->rpm()) * Motor::kRpmToRadPerSec),
+                 -Motor::GM6020::kVoltageCmdLimit, Motor::GM6020::kVoltageCmdLimit);
   gimbal->pitch_torque_ = globals->gimbal_controller.output().pitch;
   // SetEncoderZero();
 }
