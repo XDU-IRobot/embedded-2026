@@ -106,10 +106,16 @@ void GlobalWarehouse::Init() {
 
 void GlobalWarehouse::GimbalSMCInit() {
   // 初始化 SMC
-  gimbal_controller.motor().yaw.smc().SMCInit(30, 60, 0.004, 10, 1, 0.0, 0, 5, 1);
-  gimbal_controller.motor().pitch.smc().SMCInit(50, 100, 0.005, 10, 1, 0.0, 0, 5, 1);
-  // gimbal_controller.motor().yaw.smc().ISMCInit(10, 30, 0.005, 10, 10, 30, 0.01, 5, 0, 0.002);
-  // gimbal_controller.motor().pitch.smc().ISMCInit(10, 30, 0.00, 10, 10, 30, 0.01, 5, 0, 0.002);
+  // gimbal_controller.motor().yaw.smc().SMCInit(30, 60, 0.004, 10, 1, 0.0, 0, 5, 1);
+  // gimbal_controller.motor().pitch.smc().SMCInit(50, 100, 0.005, 10, 1, 0.0, 0, 5, 1);
+
+  // // 随动 IMU ISMC
+  // gimbal_controller.motor().yaw.smc().ISMCInit(35, 120, 0.08, 10, 1, 1, 0.00, 0, 10, 0.01);
+  // gimbal_controller.motor().pitch.smc().ISMCInit(30, 20, 0.1, 10, 1, 10, 0.00, 0, 10, 0.01);
+
+  // 系统辨识参数
+  gimbal_controller.motor().yaw.smc().ISMCInit(10, 5, 0.05, 1, 30, 100, 0.0, 0, 10, 0.002);
+  gimbal_controller.motor().pitch.smc().ISMCInit(30, 10, 0.05, 1, 50, 100, 0.0, 0, 10, 0.002);
 }
 
 void GlobalWarehouse::GimbalPIDInit() {
@@ -122,13 +128,15 @@ void GlobalWarehouse::GimbalPIDInit() {
   // gimbal_controller.motor().pitch.pid().speed.SetKp(0.f).SetKi(0.0f).SetKd(0.0f).SetMaxOut(4.0f).SetMaxIout(0.0f);
 
   // Yaw PID 参数
-  gimbal_controller.motor().yaw.pid().position.SetKp(20.0f).SetKi(0.0f).SetKd(3.0f).SetMaxOut(10000.0f).SetMaxIout(
-      0.0f);
-  gimbal_controller.motor().yaw.pid().speed.SetKp(0.4f).SetKi(0.0f).SetKd(0.2f).SetMaxOut(10.0f).SetMaxIout(0.0f);
+  gimbal_controller.motor().yaw.pid().position.
+    SetKp(20.0f).SetKi(0.0f).SetKd(3.0f).SetMaxOut(10000.0f).SetMaxIout(0.0f);
+  gimbal_controller.motor().yaw.pid().speed.
+    SetKp(0.4f).SetKi(0.0f).SetKd(0.2f).SetMaxOut(10.0f).SetMaxIout(0.0f);
   // pitch PID 参数
-  gimbal_controller.motor().pitch.pid().position.SetKp(18.0f).SetKi(0.0f).SetKd(2.0f).SetMaxOut(10000.0f).SetMaxIout(
-      0.0f);
-  gimbal_controller.motor().pitch.pid().speed.SetKp(0.4f).SetKi(0.0f).SetKd(0.15f).SetMaxOut(10.0f).SetMaxIout(0.0f);
+  gimbal_controller.motor().pitch.pid().position.
+    SetKp(18.0f).SetKi(0.0f).SetKd(2.0f).SetMaxOut(10000.0f).SetMaxIout(0.0f);
+  gimbal_controller.motor().pitch.pid().speed.
+    SetKp(0.4f).SetKi(0.0f).SetKd(0.15f).SetMaxOut(10.0f).SetMaxIout(0.0f);
 }
 
 void GlobalWarehouse::GimbalUpdate() {
@@ -365,7 +373,9 @@ void GlobalWarehouse::SubLoop100Hz() {
 }
 
 void GlobalWarehouse::SubLoop50Hz() {
-  gimbal->GimbalIdentifyDataSend();
+  if (globals->ident_uart != nullptr && globals->StateMachine_ == kTest && gimbal->GimbalMove_ == kGbIdentify) {
+    gimbal->identifier().IdentifyDataSend(globals->ident_uart);
+  }
   const auto &[led_r, led_g, led_b] = globals->led_controller.Update();
   (*globals->led)(0xff000000 | led_r << 16 | led_g << 8 | led_b);
   buzzer->SetFrequency(globals->buzzer_controller.Update().frequency);

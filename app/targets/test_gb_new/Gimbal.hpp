@@ -3,6 +3,7 @@
 #include <librm.hpp>
 
 #include "main.hpp"
+#include "identifier.hpp"
 
 using namespace rm;
 
@@ -24,14 +25,14 @@ inline class Gimbal {
   f32 last_yaw_speed_ref_ = 0.0f;
   f32 last_pitch_speed_ref_ = 0.0f;
 
-  f32 ff_verify_time_s_ = 0.0f;
-  f32 identify_time_s_ = 0.0f;
-  f32 identify_yaw_center_ = 0.0f;
-  f32 identify_pitch_center_ = 0.0f;
-  f32 identify_yaw_position_ = 0.0f;
-  f32 identify_yaw_speed_ = 0.0f;
-  f32 identify_pitch_position_ = 0.0f;
-  f32 identify_pitch_speed_ = 0.0f;
+  // f32 ff_verify_time_s_ = 0.0f;
+  // f32 identify_time_s_ = 0.0f;
+  // f32 identify_yaw_center_ = 0.0f;
+  // f32 identify_pitch_center_ = 0.0f;
+  // f32 identify_yaw_position_ = 0.0f;
+  // f32 identify_yaw_speed_ = 0.0f;
+  // f32 identify_pitch_position_ = 0.0f;
+  // f32 identify_pitch_speed_ = 0.0f;
 
   f32 yaw_speed_ref = 0.0f;
   f32 pitch_speed_ref = 0.0f;
@@ -42,6 +43,8 @@ inline class Gimbal {
   const f32 sensitivity_pitch_ = 0.01f;    // 云台pitch轴灵敏度
   const f32 highest_pitch_angle_ = 0.55f;  // 云台pitch轴最高（弧度制）
   const f32 lowest_pitch_angle_ = -0.45f;  // 云台pitch轴最低（弧度制）
+
+  GimbalIdentifier identifier_{Ts};
 
  public:
   void GimbalInit();
@@ -58,6 +61,7 @@ inline class Gimbal {
   [[nodiscard]] f32 pitch_accel_reference() const { return pitch_accel_ref; }
   [[nodiscard]] f32 yaw_command() const { return yaw_torque_; }
   [[nodiscard]] f32 pitch_command() const { return pitch_torque_; }
+  [[nodiscard]] auto identifier() const { return identifier_; }
 
  private:
   void GimbalStateUpdate();
@@ -72,9 +76,9 @@ inline class Gimbal {
 
   void GimbalIdentifyUpdate();
 
-  void GimbalIdentifyTargetUpdate();
+  // void GimbalIdentifyTargetUpdate();
 
-  void GimbalIdentifyPIDUpdate();
+  // void GimbalIdentifyPIDUpdate();
 
   void GimbalFfVerifyUpdate();
 

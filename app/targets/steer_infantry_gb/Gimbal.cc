@@ -46,7 +46,7 @@ void Gimbal::GimbalInit() {
   // 辨识参数传入
   Eigen::Matrix<float, 9, 1> theta;
   theta << 0.09620771, 0.11707119, 0.02805062, 0.08789423, 0.06420575, -0.05897512, 0.73572122, 0.12971786, 0.07808409;
-  gimbal->identifier_.InitIdentifier(theta, 0.47f, -0.65f);   // 设置 pitch 限位
+  gimbal->identifier_.InitIdentifier(theta, -0.65f, 0.47f);   // 设置 pitch 限位
   gimbal->identifier_.SetIdentifyCenter(0, 0);
 }
 

@@ -144,3 +144,35 @@ class MotorDriver {
   void CalcOutput(float target_position, const float dt);
   float ApplyPositionLimits(float target_world_pos, float current_world_pos, float encoder_pos) const;
 };
+
+/**
+ * 示例
+ */
+/**
+// 声明
+MotorDriver<MotorMode::kISMC> yaw_motor;
+
+// PID 初始化
+yaw_motor.Enable(true);    // 使能
+yaw_motor.SetOutputLimits(-30000, 30000);    // 设置目标限位
+yaw_motor.pid().position.SetKp(60.0f).SetKi(0.0f).SetKd(700.0f).SetMaxOut(10000.0f).SetMaxIout(0.0f);   // 设置参数
+yaw_motor.pid().speed.SetKp(60.0f).SetKi(0.0f).SetKd(700.0f).SetMaxOut(10000.0f).SetMaxIout(0.0f);
+
+// SMC 初始化
+yaw_motor.Enable(true);
+yaw_motor.SetOutputLimits(-30000, 30000);    // 设置目标限位
+yaw_motor.smc().ISMCInit(35, 120, 0.08, 10, 1, 1, 0.00, 0, 10, 0.01);
+
+// Update
+yaw_motor.SetPosition(yaw_target);
+yaw_motor.Update(yaw_position, yaw_speed, dt);
+yaw_motor.SetFeedforward(speed_feedforward, output_feedforward);
+yaw_torque = yaw_motor.output().yaw;
+
+// 如果需要电机位置作为限位，imu 更新使用 UpdateWithImu
+yaw_motor.SetPosition(yaw_target);
+yaw_motor.UpdateWithImu(yaw_imu_position, yaw_enc_position, yaw_speed, dt);
+yaw_motor.SetFeedforward(speed_feedforward, output_feedforward);
+yaw_torque = yaw_motor.output().yaw;
+**/
+

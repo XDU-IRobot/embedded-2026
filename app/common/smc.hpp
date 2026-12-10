@@ -144,7 +144,8 @@ class SMC {
       z_integral = std::clamp(z_integral + u2 * dt, -z_max, z_max);
       s_ = z_integral + sigma;
       u1 = epsilon * std::tanh(s_ / width);
-      u = J * (target_ddot_ - u1 - u2);
+      // u = J * (target_ddot_ - u1 - u2);
+      u = J * (- u1 - u2);
     }
 
     // 统一限幅
